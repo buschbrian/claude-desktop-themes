@@ -1,6 +1,6 @@
 # Quiet West
 
-A look for Claude Code in the Claude desktop app: seven places in the American West, painted in code behind the chat. In light mode it is a misty morning. In dark mode it is the same place by moonlight or under the Milky Way. A new painting hangs each day.
+A look for Claude Code in the Claude desktop app: seven places in the American West, painted in code behind the chat. In light mode it is a misty morning. In dark mode it is the same place by moonlight or under the Milky Way. A new painting hangs each day, the same one as on [the moving Mac desktop](../mac/README.md).
 
 ![Delicate Arch with the La Sal Mountains behind](preview/delicate-arch.svg)
 
@@ -17,15 +17,19 @@ The pictures here follow your browser's light or dark setting too.
 
 ## Install
 
-See [the main page](../README.md#install).
+```
+/plugin install quiet-west --marketplace buschbrian/claude-desktop-themes
+```
 
-The terminal itself shows no painting. It appears in the desktop app. There is a version for phones too, which has not been tried on one yet.
+[The main page](../README.md#install) has the steps for the desktop app.
+
+The painting hangs behind the chat in the desktop app. VS Code's Claude panel has nowhere to put it there, so `/west` opens it beside the chat, holding still. The terminal shows no painting. There is a version for phones too, which has not been tried on one yet.
 
 ## Use
 
 | Type | What happens |
 | --- | --- |
-| `/west` | Lists the paintings |
+| `/west` | Opens the painting beside the chat, with a button for each place. In the terminal, lists them |
 | `/west zion` | Hangs one and keeps it |
 | `/west next` | Moves to the next one and keeps it |
 | `/west daily` | Goes back to a new one each day |

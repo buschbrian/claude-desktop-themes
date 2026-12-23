@@ -4,16 +4,30 @@ import { lookOf, problems } from './look'
 import { NAMES, SCENES } from './scenes'
 
 const PLUGIN = 'quiet-west'
+const PANE = 'painting'
 const KEPT = 'scene'
 const DAY = 86_400_000
 
 const isScene = (name: unknown): name is string => typeof name === 'string' && NAMES.includes(name)
 
+/** Counts days by the person's own midnight. live/page.html counts the same way, so the desktop agrees. */
+const dayOf = (now: number) => Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / DAY)
+
 /** The scene the person kept, or else today's. */
 async function current($: EngineInterface): Promise<string> {
   const kept = await $.store.get(KEPT)
 
-  return isScene(kept) ? kept : NAMES[Math.floor((await $.clock.now()) / DAY) % NAMES.length]!
+  return isScene(kept) ? kept : NAMES[dayOf(await $.clock.now()) % NAMES.length]!
+}
+
+/** Keeps one scene, or with no name goes back to a new one each day. Returns the one now showing. */
+async function hang($: EngineInterface, name?: string): Promise<string> {
+  await (name === undefined ? $.store.delete(KEPT) : $.store.set(KEPT, name))
+  const shown = await current($)
+  await $.theme.set(lookOf(shown))
+  $.ui.invalidate('ui.render')
+
+  return shown
 }
 
 const listOf = (on: string) => NAMES.map(name => `${name === on ? '•' : ' '} ${name}: ${SCENES[name]!.title}`).join('\n')
@@ -41,22 +55,55 @@ export const register: Register = on => {
     const now = await current($)
 
     if (ask === '') {
+      // The terminal draws no pictures, so there the list is all.
+      if ((await $.session.surfaces()).some(surface => surface !== 'terminal')) {
+        await $.ui.open({ id: PANE, title: 'Quiet West' })
+      }
+
       return { text: `${listOf(now)}\n\n/west <name> keeps one, /west next moves on, /west daily changes each day.` }
     }
     if (ask === 'daily') {
-      await $.store.delete(KEPT)
-    } else {
-      const name = ask === 'next' ? NAMES[(NAMES.indexOf(now) + 1) % NAMES.length] : ask
-
-      if (!isScene(name)) {
-        return { text: `There is no painting called ${ask}.\n${listOf(now)}` }
-      }
-      await $.store.set(KEPT, name)
+      return { text: `${SCENES[await hang($)]!.title}, and a new one each day.` }
     }
-    const shown = await current($)
-    await $.theme.set(lookOf(shown))
+    const name = ask === 'next' ? NAMES[(NAMES.indexOf(now) + 1) % NAMES.length] : ask
 
-    return { text: `${SCENES[shown]!.title}${ask === 'daily' ? ', and a new one each day.' : '.'}` }
+    if (!isScene(name)) {
+      return { text: `There is no painting called ${ask}.\n${listOf(now)}` }
+    }
+
+    return { text: `${SCENES[await hang($, name)]!.title}.` }
+  })
+
+  // The painting beside the chat. VS Code draws no backdrop, so there this is where it hangs.
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const shown = await current($)
+    const isDaily = !isScene(await $.store.get(KEPT))
+    const { title, svg, alt } = SCENES[shown]!
+    let picture = null
+
+    if (e.surface !== 'terminal') {
+      const { Svg } = $.ui.resolve(e)
+      picture = <Svg source={svg} alt={alt} />
+    }
+
+    return (
+      <Box flexDirection="column" gap={1}>
+        {picture}
+        <Text bold>{title}</Text>
+        <Box flexWrap="wrap" gap={1}>
+          {NAMES.map(name => (
+            <Button
+              key={name}
+              label={SCENES[name]!.title}
+              variant={name === shown && !isDaily ? 'primary' : 'secondary'}
+              onPress={() => hang($, name)}
+            />
+          ))}
+          <Button key="daily" label="A new one each day" variant={isDaily ? 'primary' : 'secondary'} onPress={() => hang($)} />
+        </Box>
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
