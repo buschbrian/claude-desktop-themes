@@ -17,7 +17,7 @@ export const { theme, problems } = makeColors({
         'surface-2': '#fdfbfa',
         'text-primary': '#1d1a26',
         'text-secondary': '#453f50',
-        'text-muted': '#5f586a',
+        'text-muted': '#59526a',
       },
     },
     roles: { accent: '#6d4fd1', danger: '#b1483a', success: '#4a7a5c', warning: '#a8603a', pro: '#5a62b8' },
