@@ -51,6 +51,15 @@ void main() {
     float around = max(texture2D(scene, uv + vec2(2.5, -5.5) * UNIT).g, texture2D(scene, uv - vec2(2.5, -5.5) * UNIT).g);
     c *= 1. - .45 * smoothstep(.12, .3, c.g - around) * (.5 + .5 * sin(time * floor(500. + own * 900.) / 1000. + own * 60.));
   }
+  if (night > .5 && sky > .5 && y < 520.) {
+    // A star falls about once a minute, each on its own path, and is gone in a second.
+    float t = time * 120. / 6283.1853 + .5, gone = fract(t) * 52., own = fract(sin(floor(t) * 12.9898 + 4.1) * 437.585);
+    if (gone < 1.) {
+      vec2 way = normalize(vec2(own < .5 ? -1. : 1., .3 + .3 * fract(own * 7.3))), e = vec2(x, y) - vec2(300. + 1000. * fract(own * 31.7), 50. + 150. * fract(own * 17.9)) - way * gone * 260.;
+      float back = -dot(e, way), off = dot(e, vec2(-way.y, way.x));
+      c += vec3(.8, .87, 1.) * sky * sin(gone * 3.1416) * step(0., back) * exp(-back / 38. - off * off / 1.1);
+    }
+  }
   // Mist takes its color from the painting's own, so it is right by day and by night.
   vec3 m = texture2D(scene, vec2(.5, .956 - mist / 900.)).rgb;
   float up = (y - mist) / 62.;
