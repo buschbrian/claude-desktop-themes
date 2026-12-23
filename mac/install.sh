@@ -1,9 +1,17 @@
 #!/bin/sh
 # Builds the moving desktop on this Mac and puts it in your own Applications folder.
 #     sh install.sh [folder]
+# If it is running from there, it starts again with the new one.
 set -eu
+xcode-select -p >/dev/null 2>&1 || { echo "This needs Apple's command line tools. Run: xcode-select --install" >&2; exit 1; }
+folder="${1:-$HOME/Applications}"
+mkdir -p "$folder"
+target="$(cd "$folder" && pwd)/Quiet West.app"
 cd "$(dirname "$0")"
-app="${1:-$HOME/Applications}/Quiet West.app"
+# Built to one side, so a failure leaves the old one alone.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+app="$work/Quiet West.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 swiftc -O live-desktop.swift -o "$app/Contents/MacOS/quiet-west"
 cp ../live/quiet-west.html "$app/Contents/Resources/"
@@ -23,4 +31,12 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 codesign --force --sign - "$app"
-echo "Built $app"
+running=$(pgrep -f "^$target/Contents/MacOS/quiet-west\$" || true)
+[ -z "$running" ] || kill $running
+rm -rf "$target"
+mv "$app" "$target"
+echo "Built $target"
+if [ -n "$running" ]; then
+  while kill -0 $running 2>/dev/null; do sleep 0.2; done
+  open "$target"
+fi
