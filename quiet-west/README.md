@@ -34,11 +34,11 @@ The painting hangs behind the chat in the desktop app. VS Code's Claude panel ha
 | `/west next` | Moves to the next one and keeps it |
 | `/west daily` | Goes back to a new one each day |
 
-The mist drifts, water moves a little, and a few cottonwood seeds cross some of the scenes. Mist thins around the pointer. If another plugin sets a look too, turn one of them off.
+The mist drifts, water moves a little, wind stirs the leaves of the near trees, and a few cottonwood seeds cross some of the scenes. Mist thins around the pointer. If another plugin sets a look too, turn one of them off.
 
 ## How it is made
 
-There are no photographs or generated images. Python scripts in `art/` draw each scene as a vector picture of around 100,000 characters, and one small shader, `hooks/air.ts`, adds the movement.
+There are no photographs or generated images. Python scripts in `art/` draw each scene as a vector picture of around 100,000 characters, and one small shader, `hooks/air.ts`, adds the movement. The moving desktop has its own, in `../live/player.js`, where grass bends, clouds drift and boats ride the water too. It knows what may move from names that the scripts give the parts of each picture.
 
 The Tetons, the Watchman, Rainier, Wheeler Peak, the La Sals and the buttes of Monument Valley start from USGS elevation data, seen from a real spot on the ground. They are paintings, not survey views: heights are stretched in most of them, some ridgelines are roughened, and mist covers what was awkward. The arch is shaped by hand. The Golden Gate Bridge follows its published dimensions, with invented hills. Trees, barns, people and animals are made up.
 
