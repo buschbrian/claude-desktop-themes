@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Play</title>
+<!-- node art/play.mjs, then open http://127.0.0.1:8944/art/play.html?s=tetons -->
+<script type="importmap">{ "imports": { "claude-code/shader": "/art/play/shader.js" } }</script>
+<style>body{margin:0;background:#111}canvas{display:block;width:100vw}</style><canvas></canvas>
+<script type="module">
+import pass from '/hooks/air.js'
+import { run } from '/art/play/shader.js'
+import { SCENES } from '/hooks/scenes.js'
+const q = new URLSearchParams(location.search), W = +(q.get('w') || 800), H = Math.round(W * 9 / 16)
+const c = document.querySelector('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')
+const s = SCENES[q.get('s') || 'tetons'], i = new Image(); i.src = URL.createObjectURL(new Blob([s.svg.replace('<svg ', `<svg width="${W}" height="${H}" `)], { type: 'image/svg+xml' })); await i.decode()
+g.drawImage(i, 0, 0, W, H); const src = g.getImageData(0, 0, W, H).data, out = g.createImageData(W, H)
+const at = (x, y) => { x = Math.min(Math.max(x * W - .5, 0), W - 1.001); y = Math.min(Math.max((1 - y) * H - .5, 0), H - 1.001); const a = x | 0, b = y | 0, u = x - a, v = y - b, k = (b * W + a) * 4, r = {}; ['r', 'g', 'b'].forEach((n, j) => { r[n] = ((src[k + j] * (1 - u) + src[k + 4 + j] * u) * (1 - v) + (src[k + W * 4 + j] * (1 - u) + src[k + W * 4 + 4 + j] * u) * v) / 255 }); r.a = 1; return r }
+window.draw = (t, ptr = []) => {
+  run(t, 1600, 900, { ...s.air, right: 0 }, at, ptr); let changed = 0, biggest = 0
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const uv = { x: (x + .5) / W, y: 1 - (y + .5) / H }, o = pass({ uv, point: { x: uv.x * 1600, y: uv.y * 900 } }), k = (y * W + x) * 4
+    for (const [j, n] of ['r', 'g', 'b'].entries()) { const v = o[n] * 255 + src[k + j] * (1 - o.a); if (j == 1) { const d = Math.abs(v - src[k + 1]); if (d > 2) changed++; biggest = Math.max(biggest, d) } out.data[k + j] = v }
+    out.data[k + 3] = 255
+  }
+  g.putImageData(out, 0, 0); return { changed: changed / W / H, biggest }
+}
+window.result = draw(+(q.get('t') || 0), q.get('p') ? [{ at: { x: 760, y: 200 }, age: .45, gone: 0, down: 1 }, { at: { x: 1000, y: 260 }, age: 3, gone: 0, down: 0 }] : [])
+document.title = 'ready ' + JSON.stringify(result)
+</script>

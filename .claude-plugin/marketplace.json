@@ -1,0 +1,9 @@
+{
+  "name": "claude-desktop-themes",
+  "description": "Two painted, living looks for Claude Code in the Claude desktop app.",
+  "owner": { "name": "Brian Busch" },
+  "plugins": [
+    { "name": "quiet-west", "source": "./quiet-west", "description": "Seven places in the American West, painted in code: morning mist by day, moonlight in dark mode." },
+    { "name": "dust-and-starlight", "source": "./dust-and-starlight", "description": "A town of real dark-sky places, each under its own live weather, sun, moon and stars." }
+  ]
+}
