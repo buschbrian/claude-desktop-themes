@@ -6,7 +6,7 @@ The moving desktop and the script that joins the desktop pictures have been run 
 
 ## The moving desktop
 
-A small app that plays the paintings behind your icons, with their mist, water and seeds. It follows light and dark mode, hangs a new place each day, the same one as Quiet West in the Claude app, or keeps one you choose, and rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on. Every display gets the painting, and you can plug displays in and out while it runs.
+A small app that plays the paintings behind your icons, with grass, leaves, water, mist and clouds all moving slowly. The Dust & Starlight town keeps still there. It follows light and dark mode, hangs a new place each day, the same one as Quiet West in the Claude app, or keeps one you choose, and rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on. Every display gets the painting, and you can plug displays in and out while it runs.
 
 It is built on your own Mac from [one file](live-desktop.swift), which needs Apple's command line tools. If you don't have them, run `xcode-select --install` first. In Terminal, in this repository's `mac` folder:
 

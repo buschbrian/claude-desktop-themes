@@ -44,7 +44,7 @@ This changes four of your settings, which VS Code still calls experimental: `cha
 
 ![The paintings behind code in VS Code](https://raw.githubusercontent.com/buschbrian/claude-desktop-themes/main/pictures/vscode-background.jpg)
 
-The painting follows the theme: choose **Quiet West: Zion Night** and Zion hangs there by night, with its mist, water and seeds moving. Any other theme takes it down. It moves only while the window is in front, and stays still if your computer or VS Code is set to reduce motion. The terminal and the Claude panel keep their own plain backgrounds.
+The painting follows the theme: choose **Quiet West: Zion Night** and Zion hangs there by night, with its water, leaves, grass and mist moving slowly. Any other theme takes it down. It moves only while the window is in front, and stays still if your computer or VS Code is set to reduce motion. The terminal and the Claude panel keep their own plain backgrounds.
 
 There are two ways to hang it. VS Code supports neither, and the themes work without them.
 
