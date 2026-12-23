@@ -1,0 +1,108 @@
+{
+  "name": "quiet-west-themes",
+  "displayName": "Quiet West & Dust & Starlight",
+  "description": "Light and dark color themes from seven places in the American West, and one from a town of dark skies.",
+  "version": "0.1.0",
+  "publisher": "buschbrian",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/buschbrian/claude-desktop-themes.git"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "keywords": [
+    "theme",
+    "light",
+    "dark",
+    "landscape"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "Quiet West: Grand Teton Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/tetons-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Grand Teton Day",
+        "uiTheme": "vs",
+        "path": "./themes/tetons-day-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Monument Valley Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/monument-valley-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Monument Valley Day",
+        "uiTheme": "vs",
+        "path": "./themes/monument-valley-day-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Delicate Arch Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/delicate-arch-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Delicate Arch Day",
+        "uiTheme": "vs",
+        "path": "./themes/delicate-arch-day-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Bristlecone Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/bristlecone-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Bristlecone Day",
+        "uiTheme": "vs",
+        "path": "./themes/bristlecone-day-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Mount Rainier Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/rainier-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Mount Rainier Day",
+        "uiTheme": "vs",
+        "path": "./themes/rainier-day-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Zion Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/zion-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Zion Day",
+        "uiTheme": "vs",
+        "path": "./themes/zion-day-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Golden Gate Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/golden-gate-night-color-theme.json"
+      },
+      {
+        "label": "Quiet West: Golden Gate Day",
+        "uiTheme": "vs",
+        "path": "./themes/golden-gate-day-color-theme.json"
+      },
+      {
+        "label": "Dust & Starlight Night",
+        "uiTheme": "vs-dark",
+        "path": "./themes/dust-and-starlight-night-color-theme.json"
+      },
+      {
+        "label": "Dust & Starlight Day",
+        "uiTheme": "vs",
+        "path": "./themes/dust-and-starlight-day-color-theme.json"
+      }
+    ]
+  }
+}

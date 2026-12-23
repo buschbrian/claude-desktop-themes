@@ -354,7 +354,7 @@ export const buildScene = (moment: Moment): string => {
     '.a{fill:var(--l)}.b{fill:var(--h)}.d{fill:var(--d)}.rf{fill:var(--r,var(--d))}.s{fill:var(--s)}.e{fill:var(--e)}.sh{fill:var(--d);opacity:.32}.sl{fill:var(--d);opacity:.8}' +
     '.k,.kk,.kf,.kc,.km,.kp,.g1{fill:none;stroke:var(--d);stroke-linecap:round}.k{stroke-width:1.3;opacity:.55}.kk{stroke-width:3.6}.kf{stroke-width:2.7}.kc,.kp{stroke-width:2}.km{stroke-width:1.6}.g1{stroke:var(--s);stroke-width:1.2;opacity:.35}' +
     '.w{fill:#ffc27a;opacity:var(--g,0)}.lc{fill:url(#g-lamp);opacity:var(--g,0)}.r{fill:#e0604f}.rd{fill:none;stroke-width:5;opacity:.09;stroke:#d9d3e2}' +
-    '.st circle{fill:#f6f3ff}.st .q{fill:#c3ccff}.st .o{fill:#ffd9b8}.f{fill:none;stroke:#e9e6f6;stroke-width:1.5;stroke-linecap:round;opacity:.5}.md{fill:#3b3f56;opacity:.55}.ml{fill:#f7f0df}' +
+    '.st circle{fill:#f6f3ff}.st .q{fill:#c3ccff}.st .o{fill:#ffd9b8}.f{fill:none;stroke:#e9e6f6;stroke-width:1.6;stroke-linecap:round;opacity:.62}.md{fill:#3b3f56;opacity:.55}.ml{fill:#f7f0df}' +
     '.ra,.sn,.kt{fill:none;stroke-linecap:round}.ra{stroke:#b9c9de;stroke-width:1.3;opacity:.42}.sn{stroke:#f2f3fa;stroke-width:3.2;opacity:.75}.sm{fill:#cfc9d8}.bo{opacity:.5}.fo{fill:none;stroke:#fff4d6;stroke-width:1.8;stroke-linejoin:round}' +
     '.cam{fill:#0b0a10}.kt{stroke:#0b0a10;stroke-width:2.2}.led{fill:#ff8a70;opacity:.8}.me{fill:#f8f4ea;opacity:0}' +
     'text{font:500 11px "Segoe UI",system-ui,sans-serif;text-anchor:middle;fill:' + DARK.words + ';opacity:.72}.nm{font-weight:600;font-size:12.5px;opacity:.95}' +
@@ -369,9 +369,9 @@ export const buildScene = (moment: Moment): string => {
     '</style><defs>' + grad('d', DARK) + grad('l', LIGHT) + clouds +
     fade('m-mid', stop(0.1, '#000') + stop(0.62, '#fff')) + fade('m-low', stop(0.56, '#000') + stop(0.93, '#fff')) +
     radial('g-halo', stop(0, '#d9dcff', 0.5) + stop(0.4, '#aaaaff', 0.12) + stop(1, '#aaaaff', 0)) + radial('g-band', stop(0, '#a3a7d8', 0.42) + stop(0.5, '#7683ad', 0.2) + stop(1, '#4a5474', 0)) +
-    radial('g-core', stop(0, '#ecc6b8', 0.56) + stop(0.45, '#9c7892', 0.29) + stop(1, '#4a3850', 0)) + radial('g-rift', stop(0, '#0b0b12', 0.8) + stop(0.6, '#10101a', 0.4) + stop(1, '#10101a', 0)) +
+    radial('g-core', stop(0, '#ecc6b8', 0.5) + stop(0.3, '#b98f9c', 0.34) + stop(0.65, '#7a5f80', 0.12) + stop(1, '#4a3850', 0)) + radial('g-rift', stop(0, '#0b0b12', 0.5) + stop(0.5, '#10101a', 0.22) + stop(1, '#10101a', 0)) +
     radial('g-moon', stop(0, '#dfe3ff', 0.42) + stop(0.4, '#aab4e6', 0.13) + stop(1, '#aab4e6', 0)) +
-    radial('g-sun', stop(0, '#fff6e6', 1) + stop(0.13, '#fff0da', 0.95) + stop(0.16, '#ffe2b8', 0.42) + stop(1, '#ffd9a8', 0)) +
+    radial('g-sun', stop(0, '#fff6e6', 1) + stop(0.13, '#fff0da', 0.95) + stop(0.16, '#ffe2b8', 0.46) + stop(0.32, '#ffdcb0', 0.2) + stop(0.6, '#ffd9a8', 0.06) + stop(1, '#ffd9a8', 0)) +
     radial('g-lamp', stop(0, '#ffc27a', 0.42) + stop(1, '#ffc27a', 0)) +
     (Object.keys(HOUSES) as Roof[]).map(roof => '<g id="h-' + roof + '">' + HOUSES[roof] + '</g>').join('') +
     '<g id="q-heap"><ellipse rx="70" ry="22"/><ellipse cx="-22" cy="-13" rx="34" ry="19"/><ellipse cx="15" cy="-20" rx="31" ry="23"/><ellipse cx="38" cy="-8" rx="26" ry="14"/></g><g id="q-streak"><ellipse rx="86" ry="6"/><ellipse cx="30" cy="9" rx="62" ry="4"/></g><g id="q-deck"><ellipse rx="138" ry="52"/></g>' +
