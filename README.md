@@ -21,6 +21,16 @@ A town of eight real dark-sky places around the world, each under its own live w
 
 The pictures on this page follow your browser's light or dark setting. They are still; the scenes in the app move a little.
 
+## The same places elsewhere
+
+**VS Code.** A day and a night theme for each place, sixteen in all. [How to install them](vscode/README.md)
+
+![Four of the VS Code themes](pictures/vscode.jpg)
+
+**Mac.** Desktop pictures that can follow light and dark mode, and colors for Terminal and iTerm. Not yet tried on a Mac. [More about them](mac/README.md)
+
+The rest of this page is about the two looks for the Claude desktop app.
+
 ## Before you start
 
 - You need the Claude desktop app for Mac or Windows, with the **Code** tab. The scenes do not show in ordinary chats or in the terminal.

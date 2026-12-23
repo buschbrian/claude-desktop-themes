@@ -1,6 +1,6 @@
 {
   "name": "quiet-west",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Seven places in the American West, painted in code behind the chat: morning mist by day, moonlight in dark mode.",
   "author": { "name": "Brian Busch" },
   "license": "MIT"
