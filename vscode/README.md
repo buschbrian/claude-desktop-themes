@@ -46,7 +46,25 @@ This changes four of your settings, which VS Code still calls experimental: `cha
 
 The painting follows the theme: choose **Quiet West: Zion Night** and Zion hangs there by night, with its mist, water and seeds moving. Any other theme takes it down. It moves only while the window is in front, and stays still if your computer or VS Code is set to reduce motion. The terminal and the Claude panel keep their own plain backgrounds.
 
-**Before you do this:** it works by changing VS Code's own files. VS Code will say its installation "appears to be corrupt", and every VS Code update removes it. It uses another person's extension, [Custom CSS and JS Loader](https://marketplace.visualstudio.com/items?itemName=be5invis.vscode-custom-css), which runs the file you give it inside VS Code. Read both before you trust them. The themes work without any of this.
+There are two ways to hang it. VS Code supports neither, and the themes work without them.
+
+### Start VS Code with it
+
+This changes none of VS Code's files. It needs [Node](https://nodejs.org) 20 or later and a copy of this repository. Quit VS Code, and then run this in the repository's folder:
+
+```
+node live/start-vscode.mjs
+```
+
+Add a folder or file to the end to open it. New windows and reloaded ones get the painting too. Keep the script running while you work: **VS Code closes when it ends.** Unless you have turned Hot Exit off, anything unsaved is there when you open it again. To finish, quit VS Code. Opened the usual way, VS Code has no painting.
+
+It uses a door VS Code leaves for debugging, `--remote-debugging-pipe`, which only the script can reach. It has been tried on a Mac with VS Code 1.151, and not yet on Windows or Linux.
+
+### Add it to VS Code itself
+
+This one stays without a script.
+
+**Before you do this:** it works by changing VS Code's own files. VS Code will say its installation "appears to be corrupt", and every VS Code update removes it. It uses another person's extension, [Custom CSS and JS Loader](https://marketplace.visualstudio.com/items?itemName=be5invis.vscode-custom-css), which runs the file you give it inside VS Code. Read both before you trust them.
 
 1. Install the themes, above, and then Custom CSS and JS Loader.
 2. Download `live/vscode-background.js` from this repository and keep it somewhere it won't move.
@@ -62,7 +80,9 @@ The painting follows the theme: choose **Quiet West: Zion Night** and Zion hangs
 
 Run step 5 again after each VS Code update. To take it out, run **Disable Custom CSS and JS**.
 
-How strong each painting is was measured, not guessed: code keeps at least 4.5 to 1 over all but the brightest and darkest hundredth of the picture, and comments 3.5 to 1. To change it, edit `VEILS` near the end of the file.
+### How strong it is
+
+Each painting's strength was measured, not guessed: code keeps at least 4.5 to 1 over all but the brightest and darkest hundredth of the picture, and comments 3.5 to 1. To change it, edit `VEILS` near the end of the file.
 
 ## Legibility
 
