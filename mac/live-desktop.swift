@@ -107,7 +107,8 @@ let words = CommandLine.arguments
 let page = Bundle.main.url(forResource: "quiet-west", withExtension: "html") ?? URL(fileURLWithPath: "../live/quiet-west.html")
 guard FileManager.default.fileExists(atPath: page.path) else { print("No page at \(page.path)"); exit(1) }
 let app = NSApplication.shared
-let desk = Desk(page: page, proof: words.count > 2 && words[1] == "--picture" ? URL(fileURLWithPath: words[2]) : nil)
+let proof = words.count > 2 && words[1] == "--picture" ? URL(fileURLWithPath: words[2]) : nil
+let desk = MainActor.assumeIsolated { Desk(page: page, proof: proof) }
 app.delegate = desk
 app.setActivationPolicy(.accessory)
 app.run()

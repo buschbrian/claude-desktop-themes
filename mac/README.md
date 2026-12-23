@@ -2,7 +2,7 @@
 
 A moving desktop, still pictures of every place by day and by night, and matching colors for Terminal and iTerm.
 
-**None of this has been tried on a Mac yet.** It was made on Windows from published descriptions of the file formats. If something doesn't work, please open an issue.
+The moving desktop and the script that joins the desktop pictures have been run on macOS 27. The Terminal and iTerm colors were made from published descriptions of the file formats and have not been tried in those apps yet. If something doesn't work, please open an issue.
 
 ## The moving desktop
 
