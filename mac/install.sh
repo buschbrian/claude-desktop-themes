@@ -6,7 +6,7 @@ set -eu
 xcode-select -p >/dev/null 2>&1 || { echo "This needs Apple's command line tools. Run: xcode-select --install" >&2; exit 1; }
 folder="${1:-$HOME/Applications}"
 mkdir -p "$folder"
-target="$(cd "$folder" && pwd)/Quiet West.app"
+target="$(cd "$folder" && pwd -P)/Quiet West.app"
 cd "$(dirname "$0")"
 # Built to one side, so a failure leaves the old one alone.
 work=$(mktemp -d)
@@ -31,7 +31,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 codesign --force --sign - "$app"
-running=$(pgrep -f "^$target/Contents/MacOS/quiet-west\$" || true)
+pattern=$(printf '%s' "$target" | sed 's/[][\.*^$+?(){}|]/\\&/g')
+running=$(pgrep -f "^$pattern/Contents/MacOS/quiet-west\$" || true)
 [ -z "$running" ] || kill $running
 rm -rf "$target"
 mv "$app" "$target"

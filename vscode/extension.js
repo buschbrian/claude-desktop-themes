@@ -24,6 +24,9 @@ function fill(webview, root, named) {
   return vscode.window.onDidChangeWindowState(tell)
 }
 
+/** Whether the picture there now is one this hung, and not one you chose since. */
+const ours = (context, key) => String(settings().inspect(key)?.globalValue).startsWith(context.globalStorageUri.fsPath)
+
 /** VS Code can keep one picture behind its own chat for dark themes and one for light. This sets both. */
 async function hangBehindChat(context) {
   const chat = settings()
@@ -40,14 +43,16 @@ async function hangBehindChat(context) {
     await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(lit(SCENES[pick.name].svg, night)))
     next[key] = file.fsPath
   }
-  if (!context.globalState.get(KEPT)) await context.globalState.update(KEPT, Object.fromEntries(Object.keys(next).map(key => [key, chat.inspect(key)?.globalValue ?? null])))
+  const kept = { ...context.globalState.get(KEPT) }
+  for (const key of [DARK, LIGHT]) if (!ours(context, key)) for (const each of [key, `${key}Layout`]) kept[each] = chat.inspect(each)?.globalValue ?? null
+  await context.globalState.update(KEPT, kept)
   for (const [key, value] of Object.entries(next)) await chat.update(key, value, vscode.ConfigurationTarget.Global)
 }
 
 async function takeDown(context) {
   const kept = context.globalState.get(KEPT)
   if (!kept) return vscode.window.showInformationMessage('There is no painting behind the chat.')
-  for (const [key, value] of Object.entries(kept)) await settings().update(key, value ?? undefined, vscode.ConfigurationTarget.Global)
+  for (const key of [DARK, LIGHT]) if (ours(context, key)) for (const each of [key, `${key}Layout`]) await settings().update(each, kept[each] ?? undefined, vscode.ConfigurationTarget.Global)
   await context.globalState.update(KEPT, undefined)
 }
 

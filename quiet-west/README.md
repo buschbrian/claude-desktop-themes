@@ -38,7 +38,7 @@ The mist drifts, water moves a little, and a few cottonwood seeds cross some of 
 
 ## How it is made
 
-There are no photographs or generated images. Python scripts in `art/` draw each scene as a vector picture of about 84,000 to 126,000 characters, and one small shader, `hooks/air.ts`, adds the movement.
+There are no photographs or generated images. Python scripts in `art/` draw each scene as a vector picture of around 100,000 characters, and one small shader, `hooks/air.ts`, adds the movement.
 
 The Tetons, the Watchman, Rainier, Wheeler Peak, the La Sals and the buttes of Monument Valley start from USGS elevation data, seen from a real spot on the ground. They are paintings, not survey views: heights are stretched in most of them, some ridgelines are roughened, and mist covers what was awkward. The arch is shaped by hand. The Golden Gate Bridge follows its published dimensions, with invented hills. Trees, barns, people and animals are made up.
 
