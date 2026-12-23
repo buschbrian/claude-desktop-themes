@@ -1,8 +1,8 @@
 {
   "name": "quiet-west-themes",
   "displayName": "Quiet West & Dust & Starlight",
-  "description": "Light and dark color themes from seven places in the American West, and one from a town of dark skies.",
-  "version": "0.1.0",
+  "description": "Light and dark color themes from seven places in the American West, and one from a town of dark skies, with the moving paintings they come from.",
+  "version": "0.2.0",
   "publisher": "buschbrian",
   "license": "MIT",
   "repository": {
@@ -13,7 +13,8 @@
     "vscode": "^1.80.0"
   },
   "categories": [
-    "Themes"
+    "Themes",
+    "Other"
   ],
   "keywords": [
     "theme",
@@ -21,6 +22,21 @@
     "dark",
     "landscape"
   ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "activationEvents": [
+    "onWebviewPanel:quietWest.painting"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
   "contributes": {
     "themes": [
       {
@@ -102,6 +118,34 @@
         "label": "Dust & Starlight Day",
         "uiTheme": "vs",
         "path": "./themes/dust-and-starlight-day-color-theme.json"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "quietWest.painting",
+          "name": "Painting",
+          "icon": "$(paintcan)",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "quietWest.open",
+        "title": "Open the Painting",
+        "category": "Quiet West"
+      },
+      {
+        "command": "quietWest.hangBehindChat",
+        "title": "Hang a Painting Behind the Chat...",
+        "category": "Quiet West"
+      },
+      {
+        "command": "quietWest.takeDown",
+        "title": "Take Down the Painting Behind the Chat",
+        "category": "Quiet West"
       }
     ]
   }
