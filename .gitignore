@@ -7,3 +7,4 @@ node_modules/
 Thumbs.db
 mac/wallpapers/
 mac/dynamic/
+mac/*.zip

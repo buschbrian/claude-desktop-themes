@@ -132,7 +132,6 @@ class Scene:
         s.rng = np.random.default_rng(seed)
         s.back, s.far, s.land, s.front, s.defs, s.lamps, s.over = [], [], [], [], [], [], []
         s.r2 = np.random.default_rng(seed + 1000)   # for later touches, so they move nothing already placed
-        s.occ = np.zeros((H, W), 'u1')          # where anything stands, so no star shines through it
         s.ids = 0; s.clumps = {}
         s.to = s.land
 
@@ -143,21 +142,14 @@ class Scene:
     def fill(s, polys, color, o=None, extra=''):
         d = path(polys, True)
         if d: s.add(f'<path d="{d}" fill="{color}"' + (f' opacity="{o}"' if o else '') + extra + '/>')
-        s.stamp(polys)
-    def stamp(s, polys):
-        if s.to is not s.back: cv2.fillPoly(s.occ, [np.rint(np.asarray(p)).astype('i4') for p in polys if len(p) > 2], 255)
     def stroke(s, lines, color, w, o=None):
         if not len(lines): return
         if len(lines) > 60:   # neighbours next to each other, so each move is a small number
             lines = sorted(lines, key=lambda l: (l[0][0] // 14, l[0][1] * (1 if (l[0][0] // 14) % 2 else -1)))
         s.add(f'<path d="{path(lines)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
-        if s.to is not s.back: cv2.polylines(s.occ, [np.rint(np.asarray(l)).astype('i4') for l in lines], False, 255, max(1, round(w)))
     def dab(s, pts, color, w, o=None):
         if not len(pts): return
         s.add(f'<path d="{dots(pts)}" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
-        if s.to is not s.back:
-            p = np.rint(np.asarray(pts)).astype(int); p = p[(p[:, 0] >= 0) & (p[:, 0] < W) & (p[:, 1] >= 0) & (p[:, 1] < H)]
-            s.occ[p[:, 1], p[:, 0]] = 255
     def gradient(s, stops, x2=0, y2=1, cls=''):
         i = s.ident()
         s.defs.append(f'<linearGradient id="{i}"{cls} x2="{x2}" y2="{y2}">' + ''.join(f'<stop offset="{a}" stop-color="{c}"' + (f' stop-opacity="{o}"' if o < 1 else '') + '/>' for a, c, o in stops) + '</linearGradient>')
@@ -273,7 +265,6 @@ class Scene:
         tips = tips[np.unique(cell, axis=0, return_index=True)[1]]
         for x, y in tips[np.argsort(tips[:, 1])]:
             s.add(f'<use href="#{s.rng.choice(ks)}" x="{round(x*2)}" y="{round(y*2)}"/>')
-            if s.to is not s.back: cv2.circle(s.occ, (int(x), int(y)), int(r), 255, -1)
     def firs(s, spots, dark, mid, light, kinds=3, far=False):
         """Tall conifers. A few are drawn and then planted many times."""
         ks = []
@@ -296,7 +287,6 @@ class Scene:
         for x, y, h in sorted(spots, key=lambda q: q[1]):
             k = h / 200; f = s.rng.choice([-1, 1])
             s.add(f'<use href="#{s.rng.choice(ks)}" transform="translate({round(x*2)} {round((y-h)*2)})scale({round(k*f*s.rng.uniform(.85,1.1),2)} {round(k,2)})"/>')
-            s.stamp([[(x, y - h), (x + h * .16, y), (x - h * .16, y)]])
     def grass(s, spots, color, w=1., tall=16, fan=5, lean=.15):
         """Tufts, drawn as a few small patches and planted along the ground."""
         ks = []
@@ -340,7 +330,6 @@ class Scene:
     def shape(s, x, y, k, parts, flip=1):
         """A small figure from hand-written paths, feet at x, y."""
         s.add(f'<g transform="translate({round(x*2)} {round(y*2)})scale({round(2*k*flip,3)} {round(2*k,3)})">' + ''.join(f'<path d="{d}" ' + (f'fill="{c}"' if not c.startswith('/') else f'fill="none" stroke="{c[1:].split()[0]}" stroke-width="{c.split()[1]}"') + '/>' for d, c in parts) + '</g>')
-        s.stamp([[(x - 12*k, y), (x + 12*k, y), (x + 12*k, y - 34*k), (x - 12*k, y - 34*k)]])
     def strand(s, pts, w0, w1, tones, grain=5, twist=.5, power=1.):
         """One stem of old bare wood: a shaded side, a lit side, and grain that winds along it."""
         c = spline(pts, 10 if FINE else 4 if w0 < 20 else 7); n = len(c); d = np.gradient(c, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]; m = np.stack([-d[:, 1], d[:, 0]], 1)
@@ -362,15 +351,19 @@ class Scene:
             if water and hasattr(s, 'waterline'):
                 y = 2 * s.waterline - cy; ww = np.ptp(q[:, 0]) / 2; l = [[(cx + s.r2.normal(0, 1.6) - ww * k, v), (cx + s.r2.normal(0, 1.6) + ww * k, v)] for v, k in zip(np.arange(max(y - 12, s.waterline + 3), y + 46, 3.4), np.linspace(1.1, .4, 40))]
                 s.lamps.append(f'<path d="{path(l)}" fill="none" stroke="{color}" stroke-width="3" opacity=".5"/>')
-    def bulbs(s, pts, r, color='#ffc56e'):
-        """Small lamps in a row."""
+    def bulbs(s, pts, r, color='#ffc56e', streak=False):
+        """Small lamps in a row, and the light they lay on the water."""
+        if streak:
+            l = [[(x + s.r2.normal(0, 1.4) - k, y), (x + s.r2.normal(0, 1.4) + k, y)] for x, _ in pts[::2] for y0, n in [(s.waterline + s.r2.uniform(3, 11), s.r2.integers(5, 12))] for y, k in zip(y0 + np.cumsum(s.r2.uniform(3, 8, n)), np.linspace(4.2, 1, n)) if s.r2.random() > .25]
+            s.lamps.append(f'<path d="{path(l)}" fill="none" stroke="{color}" stroke-width="2.4" opacity=".34" clip-path="url(#nw)"/>')
         s.lamps += [f'<circle cx="{round(x*2)}" cy="{round(y*2)}" r="{round(r*2)}" fill="url(#lp)"/>' for x, y in pts]; s.lamps.append(f'<path d="{dots(pts)}" stroke="{color}" stroke-width="4"/>')
     def seal(s, x, y, mark):
         s.over.append(f'<g class="s" transform="translate({round(x*2)} {round(y*2)})"><rect width="38" height="46" rx="5" fill="#b8402c"/><path d="{mark}" fill="none" stroke="#f6e9dc" stroke-width="3"/></g>')
 
     # -- finish -------------------------------------------------------------
-    def svg(s, moon=(420, 150), phase=1., stars=190, sky=('#0b1630', '#1b2f57', '#40598a'), river=None, fog='#7e8b9b'):
-        """Put the layers together. `phase` is how much of the moon is lit; `river` lays the Milky Way: x, y, angle."""
+    def svg(s, moon=(420, 150), phase=1., stars=190, sky=('#0b1630', '#1b2f57', '#40598a'), river=None, fog='#7e8b9b', warm=0, dim=1):
+        """Put the layers together. `phase` is how much of the moon is lit; `river` lays the Milky Way: x, y, angle.
+        `warm` lets red rock keep some of its color, 0 to 1, and `dim` lowers the brightest tones where there is little moon."""
         rng = np.random.default_rng(int(s.rng.bit_generator.seed_seq.entropy)); top = min(getattr(s, 'waterline', 700), 700)
         p = rng.uniform([0, -100], [W, top], (stars * 4, 2)); p = p[rng.random(len(p)) > np.clip(p[:, 1] / top, 0, 1) ** .7]
         if moon: p = p[np.hypot(p[:, 0] - moon[0], p[:, 1] - moon[1]) > 70 + 60 * phase]
@@ -397,12 +390,13 @@ class Scene:
                 t = q.random() ** .8; y = w0 + (H - w0) * t; x = moon[0] + q.normal(0, 7 + 34 * t); L = q.uniform(3, 11) * (1 + 2 * t); l.append([(x - L, y), (x + L, y)])
             lamps = f'<path d="{path(l)}" fill="none" stroke="#dbe6fb" stroke-width="2.6" opacity=".5" clip-path="url(#nw)"/>' + lamps
             s.defs.append(f'<clipPath id="nw"><path d="{s.open}"/></clipPath>')
+        tones = lambda t, k=1: ' '.join(str(round(v * k * (1 + (dim - 1) * i / 5), 3)) for i, v in enumerate(t))
         defs = ''.join(s.defs) + ('<radialGradient id="mh"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".5"/><stop offset=".2" stop-color="#cfdcff" stop-opacity=".2"/><stop offset=".55" stop-color="#cfdcff" stop-opacity=".06"/><stop offset="1" stop-color="#cfdcff" stop-opacity="0"/></radialGradient>'
             '<radialGradient id="lp"><stop offset="0" stop-color="#ffcf86" stop-opacity=".7"/><stop offset=".3" stop-color="#ffb05a" stop-opacity=".25"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>'
             '<filter id="k" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8 .012" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.5 0 0 0-.62"/></filter>'
             '<filter id="mw" x="-.1" y="-.5" width="1.2" height="2" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".0022 .008" numOctaves="4" seed="3"/><feDisplacementMap in="SourceGraphic" scale="150" xChannelSelector="R" yChannelSelector="G"/></filter>'
             # Night is a grade, not a wash: dark goes to ink, snow and sails to silver.
-            '<filter id="ng" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".42"/><feComponentTransfer><feFuncR type="table" tableValues=".02 .045 .1 .2 .33 .62"/><feFuncG type="table" tableValues=".04 .085 .165 .29 .44 .72"/><feFuncB type="table" tableValues=".09 .16 .28 .44 .6 .86"/></feComponentTransfer></filter>')
+            f'<filter id="ng" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="{round(.42 + .3 * warm, 2)}"/><feComponentTransfer><feFuncR type="table" tableValues="{tones((.02, .045, .1, .2, .33, .62), 1 + .28 * warm)}"/><feFuncG type="table" tableValues="{tones((.04, .085, .165, .29, .44, .72))}"/><feFuncB type="table" tableValues="{tones((.09, .16, .28, .44, .6, .86), 1 - .08 * warm)}"/></feComponentTransfer></filter>')
         silk = '<rect class="k" y="-200" width="3200" height="2000" filter="url(#k)"/>'
         css = '.n{display:none}.k{opacity:.06}@media (prefers-color-scheme:dark){.k{opacity:.018}.n{display:inline}.d{display:none}.p{filter:url(#ng)}.s{opacity:.75}.v stop{stop-color:' + fog + '}}'
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3200 1800" preserveAspectRatio="xMidYMid slice"><style>{css}</style><defs>{defs}</defs>'

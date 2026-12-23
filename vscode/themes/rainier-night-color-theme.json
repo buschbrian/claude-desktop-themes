@@ -311,7 +311,7 @@
     "statusBarItem.prominentHoverForeground": "#e2e4e7",
     "statusBarItem.remoteBackground": "#7dbaf0",
     "statusBarItem.remoteForeground": "#081121",
-    "statusBarItem.remoteHoverBackground": "#6fa6d7",
+    "statusBarItem.remoteHoverBackground": "#8bc0ef",
     "statusBarItem.remoteHoverForeground": "#081121",
     "surface.background": "#0a1529",
     "surface.border": "#223857",

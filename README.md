@@ -23,11 +23,13 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ## The same places elsewhere
 
-**VS Code.** A day and a night theme for each place, sixteen in all. [How to install them](vscode/README.md)
+**VS Code.** A day and a night theme for each place, sixteen in all, and, if you are willing to change VS Code's own files, the moving painting behind your code. [How to install them](vscode/README.md)
 
-![Four of the VS Code themes](pictures/vscode.jpg)
+![The paintings behind code in VS Code](pictures/vscode-background.jpg)
 
-**Mac.** Desktop pictures that can follow light and dark mode, and colors for Terminal and iTerm. Not yet tried on a Mac. [More about them](mac/README.md)
+**Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal and iTerm. Not yet tried on a Mac. [More about them](mac/README.md)
+
+**Anywhere else.** `live/quiet-west.html` plays every place in a browser, or in any program that can use a web page as a background. The arrow keys turn to the next one.
 
 The rest of this page is about the two looks for the Claude desktop app.
 

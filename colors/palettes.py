@@ -65,7 +65,7 @@ def look(row, dark):
     while contrast(c['button'], c['on_button']) < 4.6: c['button'] = at(accent, to_lab(c['button'])[0] + (.01 if dark else -.01), 1.1)
     bright = lambda k: at(c[k], to_lab(c[k])[0] + (.06 if dark else -.07))
     names = 'red green amber blue violet teal'.split()
-    c['ansi'] = [mix(bg, fg, .22) if dark else c['fg'], *(c[k] for k in names), mix(fg, bg, .14) if dark else c['faint'], c['faint'], *(bright(k) for k in names), c['fg'] if dark else c['soft']]
+    c['ansi'] = [mix(bg, fg, .22) if dark else c['fg'], *(c[k] for k in names), mix(fg, bg, .14) if dark else c['soft'], c['faint'], *(bright(k) for k in names), c['fg'] if dark else mix(c['soft'], c['fg'], .5)]
     return c
 
 ALL = [(row[0] + ('-night' if d else '-day'), look(row, d)) for row in LOOKS for d in (True, False)]

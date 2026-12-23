@@ -159,7 +159,7 @@ const starsOver = (v: View, x: number, now: number, i: number) => {
     const lean = Math.atan2(n.y - g.y, n.dx - g.dx) * 57.3
     const long = clamp(step * 1.25, 54, 120)
     const heart = Math.exp(-((g.l / 48) ** 2))
-    const edge = (1 - ease((Math.abs(g.dx) - 62) / 56)) * ease(g.alt / 14) * (1 - ease((g.alt - 70) / 18))
+    const edge = (1 - ease((Math.abs(g.dx) - 62) / 56)) * ease(g.alt / 30) * (1 - ease((g.alt - 70) / 18))
     const o = (0.6 + 0.4 * heart) * edge
     if (o < 0.06) return
     const where = 'translate(' + Math.round(x + g.dx) + ' ' + Math.round(g.y) + ')rotate(' + Math.round(lean) + ')'
@@ -367,7 +367,7 @@ export const buildScene = (moment: Moment): string => {
     '.dr{animation:drift 60s ease-in-out infinite alternate}.ra{animation:rain 2.6s linear infinite}.ra1{animation-delay:-1.3s}.sn{animation:snow 11s linear infinite}.sn1{animation-delay:-5.5s}.me{animation:fall 60s linear infinite}.led{animation:led 9s ease-in-out infinite}.bo{animation:bolt 9s ease-in-out infinite}' +
     (from ? '.go{--from:' + from * WIDE + 'px;animation:walk 1.4s cubic-bezier(.2,.7,.2,1)}' : '') +
     '</style><defs>' + grad('d', DARK) + grad('l', LIGHT) + clouds +
-    fade('m-mid', stop(0.1, '#000') + stop(0.62, '#fff')) + fade('m-low', stop(0.56, '#000') + stop(0.93, '#fff')) +
+    fade('m-mid', stop(0.1, '#000') + stop(0.62, '#fff')) + fade('m-low', stop(0.66, '#000') + stop(0.95, '#fff')) +
     radial('g-halo', stop(0, '#d9dcff', 0.5) + stop(0.4, '#aaaaff', 0.12) + stop(1, '#aaaaff', 0)) + radial('g-band', stop(0, '#a3a7d8', 0.42) + stop(0.5, '#7683ad', 0.2) + stop(1, '#4a5474', 0)) +
     radial('g-core', stop(0, '#ecc6b8', 0.5) + stop(0.3, '#b98f9c', 0.34) + stop(0.65, '#7a5f80', 0.12) + stop(1, '#4a3850', 0)) + radial('g-rift', stop(0, '#0b0b12', 0.5) + stop(0.5, '#10101a', 0.22) + stop(1, '#10101a', 0)) +
     radial('g-moon', stop(0, '#dfe3ff', 0.42) + stop(0.4, '#aab4e6', 0.13) + stop(1, '#aab4e6', 0)) +
