@@ -1,6 +1,6 @@
 // The only thing that moves: mist, water and seeds on the wind, over a still painting.
 // All plain numbers, so art/play.html can run the same file without a GPU.
-import { abs, clamp, cos, exp, fract, max, picture, pointers, scene, shader, sin, size, smoothstep, sqrt, time, values, vec2, vec4 } from 'claude-code/shader'
+import { abs, clamp, cos, exp, floor, fract, max, picture, pointers, scene, shader, sin, size, smoothstep, sqrt, time, values, vec2, vec4 } from 'claude-code/shader'
 
 const v = values({ water: [0, 900], shore: [0, 900], bank: [0, 1600], boat: [0, 1600], right: [0, 1], mist: [0, 900], haze: [0, 1], drift: [0, 1] })
 
@@ -58,7 +58,7 @@ const breeze = picture(p => {
     let s = 0
     for (let i = 0; i < 9; i++) {
       const h = fract(sin(i * 12.9898 + 4.1) * 437.585)
-      const sx = fract(h * 7.3 + time * (0.006 + h * 0.006)) * 1700 - 50
+      const sx = fract(h * 7.3 + (time * floor(38 + h * 38)) / 6283.1853) * 1700 - 50
       const sy = 330 + fract(h * 31.7) * 400 + sin(time * 0.31 + i * 2.1) * 26 + cos(time * 0.17 + i) * 14
       const ex = x - sx
       const ey = y - sy
