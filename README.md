@@ -23,9 +23,11 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ## The same places elsewhere
 
-**VS Code.** A day and a night theme for each place, sixteen in all. The moving painting comes with them: open it in the side bar or in a tab, and it follows your theme. VS Code has no supported way to put one behind your code, but there is a way if you are willing to change its files. In the Claude panel, Quiet West's `/west` opens a still painting beside the chat. [How to install them](vscode/README.md)
+**VS Code.** A day and a night theme for each place, sixteen in all. The moving painting comes with them: open it in the side bar or in a tab, and it follows your theme. VS Code has no supported way to put one behind your code, but there are two ways to do it anyway, and one of them leaves its files alone. In the Claude panel, Quiet West's `/west` opens a still painting beside the chat. [How to install them](vscode/README.md)
 
 ![The paintings behind code in VS Code](pictures/vscode-background.jpg)
+
+**Phone.** In the Code tab of the Claude app, both looks can hang behind the chat. Neither has been tried on a phone yet. [How to set it up](quiet-west/README.md#on-a-phone)
 
 **Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal, iTerm and Ghostty. [More about them](mac/README.md)
 

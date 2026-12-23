@@ -1,15 +1,16 @@
-// The only thing that moves: mist, water and seeds on the wind, over a still painting.
+// The only thing that moves: mist, water, seeds on the wind and the leaves of the near tree, over a still painting.
 // All plain numbers, so art/play.html can run the same file without a GPU.
 import { abs, clamp, cos, exp, floor, fract, max, picture, pointers, scene, shader, sin, size, smoothstep, sqrt, time, values, vec2, vec4 } from 'claude-code/shader'
 
-const v = values({ water: [0, 900], shore: [0, 900], bank: [0, 1600], boat: [0, 1600], right: [0, 1], mist: [0, 900], haze: [0, 1], drift: [0, 1] })
+const v = values({ water: [0, 900], leaves: [0, 900], bank: [0, 1600], boat: [0, 1600], aside: [-350, 350], mist: [0, 900], haze: [0, 1], drift: [0, 1] })
 
 const breeze = picture(p => {
-  // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped
-  // to fit: evenly on a desktop, from the left on a phone.
+  // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped evenly,
+  // but moved over in a tall window and up in a very wide one. register.tsx moves the drawing the same way.
   const k = max(size.x / 1600, size.y / 900)
-  const x = (p.point.x - size.x / 2) / k + 800 + v.right * (800 - size.x / 2 / k)
-  const y = 450 - (p.point.y - size.y / 2) / k
+  const x = (p.point.x - size.x / 2) / k + 800 + (size.x > size.y ? 0 : v.aside)
+  const up = size.x < size.y * 2.5 ? 0 : 110
+  const y = 450 + up - (p.point.y - size.y / 2) / k
   let r = 0
   let g = 0
   let b = 0
@@ -31,11 +32,12 @@ const breeze = picture(p => {
   }
 
   // Still water, breathing, except where it would bend the boat or the seal.
-  if (v.water > 1 && y > v.water && y < v.shore) {
+  if (v.water > 1 && y > v.water && y < v.water + 104) {
     const deep = (y - v.water) / 100
-    const edge = smoothstep(0, 5, y - v.water) * smoothstep(0, 16, v.shore - y) * smoothstep(0, 40, x - v.bank) * max(smoothstep(24, 70, abs(x - v.boat)), 1 - v.boat) * smoothstep(24, 60, abs(x - 1555))
+    const edge = smoothstep(0, 5, y - v.water) * smoothstep(0, 16, v.water + 104 - y) * smoothstep(0, 40, x - v.bank) * max(smoothstep(24, 70, abs(x - v.boat)), 1 - v.boat) * smoothstep(24, 60, abs(x - 1555))
     const push = (sin(y * 0.55 - time * 1.1 + sin(x * 0.013) * 2) + 0.6 * sin(y * 0.21 + x * 0.02 + time * 0.7)) * (0.7 + deep) * 1.1 * edge
-    const c = scene.sample(vec2(p.uv.x + (push * k) / size.x, p.uv.y))
+    const swell = sin(y * 0.16 - time * 0.53 + sin(x * 0.0061 + time * 0.07) * 2.2) * (0.6 + deep) * edge
+    const c = scene.sample(vec2(p.uv.x + ((push + swell) * k) / size.x, p.uv.y - (swell * k) / size.y))
     const glint = smoothstep(0.93, 1, sin(y * 0.9 / (0.6 + deep) + sin(x * 0.0071 + time * 0.19) * 1.9 + sin(x * 0.0263 - y * 0.05 - time * 0.23) * 1.2 + sin(x * 0.0617 + y * 0.11) * 0.7 + time * 0.35)) * 0.07 * edge
     r = c.r + glint
     g = c.g + glint
@@ -43,11 +45,25 @@ const breeze = picture(p => {
     a = 1
   }
 
+  // The near tree stands at the left. Wind stirs the middle of its leaves most, so that nothing tears at the edge.
+  const wide = (x - 125) / 185
+  const tall = (y - v.leaves) / 150
+  const leaf = max(1 - wide * wide - tall * tall, 0)
+  if (v.leaves > 1 && leaf > 0) {
+    const wind = leaf * (0.6 + 0.4 * sin(x * 0.0041 - time * 0.31))
+    const sway = (1.7 * sin(time * 0.67 + x * 0.012) + 0.9 * sin(time * 2.1 + x * 0.19 + y * 0.13)) * wind
+    const c = scene.sample(vec2(p.uv.x + (sway * k) / size.x, p.uv.y + (0.8 * sin(time * 1.7 + x * 0.16 - y * 0.21) * wind * k) / size.y))
+    r = c.r
+    g = c.g
+    b = c.b
+    a = 1
+  }
+
   // Mist takes its color from the painting's own, so it is right by day and by night.
-  const m = scene.sample(vec2(0.5, 0.5 + ((450 - v.mist - 40) * k) / size.y))
-  const up = (y - v.mist) / 62
-  const roll = sin(x * 0.0062 - time * 0.055 + sin(y * 0.021 + time * 0.03) * 1.3) + 0.7 * sin(x * 0.0133 + y * 0.012 - time * 0.083) + 0.4 * sin(x * 0.029 - y * 0.03 - time * 0.12)
-  const fog = clamp(exp(-up * up) * smoothstep(-0.4, 1.9, roll) * 0.6 * v.haze * (1 - 0.75 * near), 0, 0.6)
+  const m = scene.sample(vec2(0.5, 0.5 + ((410 + up - v.mist) * k) / size.y))
+  const high = (y - v.mist) / 62
+  const roll = sin(x * 0.0062 - time * 0.083 + sin(y * 0.021 + time * 0.045) * 1.3) + 0.7 * sin(x * 0.0133 + y * 0.012 - time * 0.125) + 0.4 * sin(x * 0.029 - y * 0.03 - time * 0.18)
+  const fog = clamp(exp(-high * high) * smoothstep(-0.4, 1.9, roll) * 0.6 * v.haze * (1 - 0.75 * near), 0, 0.6)
   r = r * (1 - fog) + (m.r * 0.94 + 0.05) * fog
   g = g * (1 - fog) + (m.g * 0.94 + 0.05) * fog
   b = b * (1 - fog) + (m.b * 0.94 + 0.06) * fog

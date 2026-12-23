@@ -22,12 +22,15 @@ export type Weather = {
   /** Seconds east of UTC. */
   offset: number
 }
-export type Feed = { at: number; tried: number; weather: readonly Weather[]; kp?: number }
+/** `kpAt` is the start of the three hours that `kp` is for. */
+export type Feed = { at: number; tried: number; weather: readonly Weather[]; kp?: number; kpAt?: number }
 
 export const FRESH_MS = 30 * 60_000
 const RETRY_MS = 10 * 60_000
 /** Past this the town stops showing the weather it has. */
 export const STALE_MS = 3 * 3600_000
+// Kp comes out at the end of its three hours, so the newest is up to six hours old when all is well.
+export const KP_STALE_MS = 9 * 3600_000
 
 const FIELDS = 'temperature_2m,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,visibility,snow_depth'
 export const WEATHER_URL =
@@ -52,20 +55,26 @@ export const readWeather = (text: string): Weather[] => {
     }
   })
 }
-export const readKp = (text: string): number | undefined => {
-  const last = (JSON.parse(text) as { Kp?: unknown }[]).at(-1)
-  return typeof last?.Kp === 'number' ? last.Kp : undefined
+export const readKp = (text: string): { kp?: number; kpAt?: number } => {
+  const last = (JSON.parse(text) as { Kp?: unknown; time_tag?: unknown }[]).at(-1)
+  const kpAt = Date.parse(String(last?.time_tag) + 'Z')
+  return typeof last?.Kp === 'number' && Number.isFinite(kpAt) ? { kp: last.Kp, kpAt } : {}
 }
 
 // The key names the places, so an answer kept for another town is never read for this one.
 export const KEY = 'feed:' + PLACES.map(p => p.id).join(',')
 const EMPTY: Feed = { at: 0, tried: 0, weather: [] }
 
+/** Older than half an hour, or from a clock that has since been set back. */
+const isOld = (at: number, now: number) => now - at >= FRESH_MS || at - now >= FRESH_MS
+/** Whether to look for a newer feed: another session may have one, so this goes by the weather's age and not the last try's. */
+export const isDue = (feed: Feed | undefined, now: number) => feed === undefined || isOld(feed.at, now)
+
 /** The newest feed there is. Sessions share it: whichever finds it old claims the one fetch, and the rest keep what they have. */
 export async function refresh($: Pick<EngineInterface, 'store' | 'http'>, now: number): Promise<Feed> {
   const held = await $.store.get(KEY, { isVersioned: true })
   const have = (held.value as Feed | undefined) ?? EMPTY
-  if (now - have.tried < FRESH_MS) return have
+  if (!isOld(have.tried, now)) return have
   // A failed try is due again in ten minutes, not thirty.
   const claim = await $.store.set(KEY, { ...have, tried: now - FRESH_MS + RETRY_MS }, { ifVersion: held.version })
   if (!claim.isSet) return have
@@ -75,9 +84,10 @@ export async function refresh($: Pick<EngineInterface, 'store' | 'http'>, now: n
       $.http.fetch(KP_URL, { timeoutMs: 20_000 }).catch(() => undefined),
     ])
     if (!sky.ok) return have
-    let kp = have.kp
-    try { kp = field?.ok ? readKp(field.text) : kp } catch { /* the last Kp stands */ }
-    const next: Feed = { at: now, tried: now, weather: readWeather(sky.text), ...(kp === undefined ? {} : { kp }) }
+    let { kp, kpAt } = have
+    try { if (field?.ok) ({ kp = kp, kpAt = kpAt } = readKp(field.text)) } catch { /* the last Kp stands */ }
+    const hasKp = kp !== undefined && kpAt !== undefined && now - kpAt < KP_STALE_MS
+    const next: Feed = { at: now, tried: now, weather: readWeather(sky.text), ...(hasKp ? { kp, kpAt } : {}) }
     await $.store.set(KEY, next)
     return next
   } catch {

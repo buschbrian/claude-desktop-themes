@@ -24,6 +24,13 @@ function fill(webview, root, named) {
   return vscode.window.onDidChangeWindowState(tell)
 }
 
+const KEYS = [DARK, LIGHT, `${DARK}Layout`, `${LIGHT}Layout`]
+/** Whether a setting is still as this left it, and not as you have set it since. */
+function ours(context, key) {
+  const now = settings().inspect(key)?.globalValue
+  return key.endsWith('Layout') ? now === 'stretch' : String(now).startsWith(context.globalStorageUri.fsPath)
+}
+
 /** VS Code can keep one picture behind its own chat for dark themes and one for light. This sets both. */
 async function hangBehindChat(context) {
   const chat = settings()
@@ -40,14 +47,16 @@ async function hangBehindChat(context) {
     await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(lit(SCENES[pick.name].svg, night)))
     next[key] = file.fsPath
   }
-  if (!context.globalState.get(KEPT)) await context.globalState.update(KEPT, Object.fromEntries(Object.keys(next).map(key => [key, chat.inspect(key)?.globalValue ?? null])))
+  const kept = { ...context.globalState.get(KEPT) }
+  for (const key of KEYS) if (!(key in kept) || !ours(context, key)) kept[key] = chat.inspect(key)?.globalValue ?? null
+  await context.globalState.update(KEPT, kept)
   for (const [key, value] of Object.entries(next)) await chat.update(key, value, vscode.ConfigurationTarget.Global)
 }
 
 async function takeDown(context) {
   const kept = context.globalState.get(KEPT)
   if (!kept) return vscode.window.showInformationMessage('There is no painting behind the chat.')
-  for (const [key, value] of Object.entries(kept)) await settings().update(key, value ?? undefined, vscode.ConfigurationTarget.Global)
+  for (const key of KEYS) if (ours(context, key)) await settings().update(key, kept[key] ?? undefined, vscode.ConfigurationTarget.Global)
   await context.globalState.update(KEPT, undefined)
 }
 
