@@ -12,8 +12,9 @@ void main() {
   vec2 uv = (gl_FragCoord.xy - from) / all;
   float x = uv.x * 1600., y = 900. - uv.y * 900.;
   // The guide says what is here: leaves in red, things that bend from the root in green, water in blue, a boat in both, and sky where it is clear.
-  vec4 here = texture2D(guide, uv, log2(all.x / 1024.));
-  float leaf = texture2D(guide, uv, log2(all.x / 1024.) + 3.).r, boat = min(here.g, here.b), bend = here.g - boat, wet = smoothstep(.6, 1., here.b - boat);
+  // Softened, it lets leaves come to rest before a bare limb, and water before a bank or a stone.
+  vec4 here = texture2D(guide, uv, log2(all.x / 1024.)), soft = texture2D(guide, uv, log2(all.x / 1024.) + 3.);
+  float leaf = soft.r, boat = min(here.g, here.b), bend = here.g - boat, wet = smoothstep(.75, 1., soft.b) * (1. - boat) * (1. - smoothstep(0., .5, soft.g));
   vec2 move = vec2(0.);
   float wind = 0.;
   if (leaf + here.g > .01) {
@@ -42,7 +43,7 @@ void main() {
     // Clouds drift by being drawn twice, each running on for a while and fading as the other takes over.
     vec2 on = fract(time * 100. / 6283.1853 + vec2(0., .5)), far = (on - .5) * 70., w = 1. - abs(on * 2. - 1.);
     vec2 a = uv - vec2(far.x, 0.) * UNIT, b = uv - vec2(far.y, 0.) * UNIT;
-    w *= 1. - smoothstep(0., .3, vec2(texture2D(guide, a, -9.).a, texture2D(guide, b, -9.).a));
+    w *= 1. - smoothstep(0., .06, vec2(texture2D(guide, a, -9.).a, texture2D(guide, b, -9.).a));
     c = mix(c, (texture2D(scene, a).rgb * w.x + texture2D(scene, b).rgb * w.y + c * .02) / (w.x + w.y + .02), smoothstep(.7, 1., sky) * (1. - smoothstep(430., 520., y)));
   } else if (night > .5 && (sky > .9 || c.g > .5 && c.r > c.b + .2) && c.g > .35) {
     // Stars and lamps waver a little, each in its own time. They are small, so it is dark on both sides, and the moon keeps still.
@@ -75,8 +76,9 @@ function lit(svg, night) {
   return svg.replace(/@media \(prefers-color-scheme:(dark|light)\)\{((?:[^{}]*\{(?:[^{}]*|(?:[^{}]*\{[^{}]*\})*[^{}]*)\})*)\}/g, (_, mode, css) => (mode === 'dark') === night ? css : '')
 }
 
-// The guide is the same drawing in flat colors, small, and stretched to a size that can be softened. art/brush.py names the parts.
-const GUIDE = `svg>g>*,g[clip-path]>g,[fill^=url]{display:none}svg>g>.p,svg>g>.s{display:inline}g{filter:none}path,rect,circle,ellipse{fill:#000}[fill=none]{fill:none}[stroke]{stroke:#000}.p .d path{stroke-width:18}
+// The guide is the same drawing in flat colors, small, and stretched to a size that can be softened. art/brush.py names the parts,
+// and the heron's legs are widened so the water leaves them alone.
+const GUIDE = `svg>g>*,g[clip-path]>g,[fill^=url]{display:none}svg>g>.p,svg>g>.s{display:inline}g{filter:none}path,rect,circle,ellipse{fill:#000}[fill=none]{fill:none}[stroke]{stroke:#000}.p .d path{stroke-width:18}.q{display:none}[stroke="#5a6470"]{stroke-width:10}
 rect.o{display:inline;fill:#00f}.o[stroke]{stroke:#00f}.b path{fill:#0ff;opacity:1}.b [stroke]{stroke:#0ff}.h{stroke:url(#root);stroke-width:12}.f path{fill:url(#root)}.f [stroke]{stroke:none}`
   + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `.l${n} path{fill:rgb(${n * 28},0,0);stroke:rgb(${n * 28},0,0);opacity:1}`).join('')
 const ROOT = '<linearGradient id="root" x2="0" y2="1"><stop stop-color="#0f0"/><stop offset="1"/></linearGradient>'

@@ -151,7 +151,7 @@ class Scene:
 
     # -- plumbing ---------------------------------------------------------
     # Classes tell live/player.js what may move: l1 to l9 leaves, by the size of a clump, h grass and f firs, which bend from the root,
-    # o open water, and b a boat.
+    # o open water, b a boat, and q flowers and such, which move with whatever is under them.
     def add(s, x): s.to.append(x)
     def layer(s, which): s.to = getattr(s, which); return s
     def ident(s): s.ids += 1; return 'g%d' % s.ids
@@ -165,7 +165,7 @@ class Scene:
         s.add(f'<path d="{path(lines)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + extra + '/>')
     def dab(s, pts, color, w, o=None):
         if not len(pts): return
-        s.add(f'<path d="{dots(pts)}" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
+        s.add(f'<path class="q" d="{dots(pts)}" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
     def gradient(s, stops, x2=0, y2=1, cls=''):
         i = s.ident()
         s.defs.append(f'<linearGradient id="{i}"{cls} x2="{x2}" y2="{y2}">' + ''.join(f'<stop offset="{a}" stop-color="{c}"' + (f' stop-opacity="{o}"' if o < 1 else '') + '/>' for a, c, o in stops) + '</linearGradient>')
