@@ -31,7 +31,7 @@ async function meet({ targetId, type, url }) {
   await hang(result.sessionId)
 }
 
-app.stdio[4].on('data', data => {
+app.stdio[4].setEncoding('utf8').on('data', data => {
   const all = (rest + data).split('\0'); rest = all.pop()
   for (const { id, method, params, sessionId, ...answer } of all.map(m => JSON.parse(m))) {
     if (id) { waiting.get(id)?.(answer); waiting.delete(id) }

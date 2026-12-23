@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { problems } from './look'
 import { NAMES, SCENES } from './scenes'
+import { tall } from './tall'
 
 // Noon where the test runs, on a day that begins the round again.
 const NOON = new Date(2026, 0, 1, 12).getTime()
@@ -18,6 +19,11 @@ test('every painting fits what a scene may hold', () => {
     const { svg } = SCENES[name]!
     const written = svg.length + [...svg.matchAll(/<(\w+)[^>]*\/>/g)].reduce((n, m) => n + m[1]!.length + 2, 0)
     expect(written < 128_000).toBe(true)
+    // The phone's has its sky by day and by night, and is sent as it is.
+    const phone = tall(SCENES[name]!)
+    expect(phone.length < 131_072).toBe(true)
+    expect([...phone.matchAll(/<rect y="-1400" width="3200" height="1210" fill="#\w{6}"\/>/g)].length).toBe(2)
+    expect(phone.includes('viewBox="0 -1400 3200 3200" preserveAspectRatio="xMidYMax slice"')).toBe(true)
   }
 })
 
@@ -32,6 +38,7 @@ test('every painting draws on desktop and mobile', async $ => {
         props: { scene, plugin: 'quiet-west', glass: { blur: 14, opacity: 0.62 } },
       })
       expect((await ui.find({ type: 'Svg' })) !== undefined).toBe(true)
+      expect((await ui.find({ type: 'Shader' })) !== undefined).toBe(surface === 'desktop')
       await ui.unmount()
     }
   }

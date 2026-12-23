@@ -19,7 +19,7 @@ const KP = '[{"time_tag":"2026-12-22T00:00:00","Kp":0.33}]'
 const HOUR = 3600_000
 
 const weather = readWeather(JSON.stringify(ANSWER))
-const feed = { at: ANSWER_AT, tried: ANSWER_AT, weather, kp: 0.33 }
+const feed = { at: ANSWER_AT, tried: ANSWER_AT, weather, kp: 0.33, kpAt: ANSWER_AT }
 const all = (one: Partial<Weather>) => ({ ...feed, kp: 9, weather: weather.map(w => ({ ...w, ...one })) })
 // Long enough for the worst sky, and what Desktop writes out again (tags closed in full, colors spelled out) still fits.
 const spelledOut = (svg: string) => svg.length + [...svg.matchAll(/<(\w+)[^<>]*\/>/g)].reduce((n, m) => n + m[1]!.length + 2, 0) + [...svg.matchAll(/#[0-9a-f]{3,6}(?=[;}])/g)].length * 12
@@ -64,7 +64,7 @@ test('every sky the town can have fits and is well formed', () => {
   for (const sky of skies) {
     for (let h = 0; h < 24; h += 3) {
       const now = ANSWER_AT + h * HOUR + h * 11 * 24 * HOUR
-      const svg = buildScene({ now, feed: sky && { ...sky, at: now }, shift: h, from: 1 })
+      const svg = buildScene({ now, feed: sky && { ...sky, at: now, kpAt: now }, shift: h, from: 1 })
       longest = Math.max(longest, spelledOut(svg))
       expect(/NaN|undefined|Infinity|<image|data:|@import|\\/.test(svg)).toBe(false)
       const ids = new Set([...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]))
@@ -204,11 +204,18 @@ test('an old Kp is dropped, so no aurora stays up after its storm', async () => 
   expect((await refreshed(storm, ANSWER_AT + 8 * HOUR)).feed.kp).toBe(8)
   expect((await refreshed(storm, ANSWER_AT + 10 * HOUR)).feed.kp).toBe(undefined)
   expect((await refreshed(undefined, ANSWER_AT + 48 * HOUR, KP)).feed.kp).toBe(undefined)
+  // Nor while offline, when the last answer still stands.
+  const clear = { ...all({ code: 0, cloud: 0, low: 0, mid: 0, high: 0 }), at: ANSWER_AT + 8 * HOUR }
+  const drawn = (now: number) => buildScene({ now, feed: clear })
+  const calm = (now: number) => buildScene({ now, feed: { ...clear, kp: 0 } })
+  expect(drawn(ANSWER_AT + 8 * HOUR) === calm(ANSWER_AT + 8 * HOUR)).toBe(false)
+  expect(drawn(ANSWER_AT + 10 * HOUR) === calm(ANSWER_AT + 10 * HOUR)).toBe(true)
 })
 
 test('a clock set back does not stop the weather', async () => {
   const ahead = { ...feed, at: ANSWER_AT + 48 * HOUR, tried: ANSWER_AT + 48 * HOUR }
   expect((await refreshed(ahead, ANSWER_AT)).fetches).toBe(2)
+  expect(viewsOf({ now: ANSWER_AT, feed: ahead }).every(v => v.weather === undefined)).toBe(true)
 })
 
 test('offline, most windows still go out after midnight', () => {

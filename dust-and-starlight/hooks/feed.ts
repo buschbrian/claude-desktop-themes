@@ -30,7 +30,7 @@ const RETRY_MS = 10 * 60_000
 /** Past this the town stops showing the weather it has. */
 export const STALE_MS = 3 * 3600_000
 // Kp comes out at the end of its three hours, so the newest is up to six hours old when all is well.
-const KP_STALE_MS = 9 * 3600_000
+export const KP_STALE_MS = 9 * 3600_000
 
 const FIELDS = 'temperature_2m,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,visibility,snow_depth'
 export const WEATHER_URL =

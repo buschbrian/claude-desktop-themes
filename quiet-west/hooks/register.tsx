@@ -2,6 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { lookOf, problems } from './look'
 import { NAMES, SCENES } from './scenes'
+import { tall } from './tall'
 
 const PLUGIN = 'quiet-west'
 const PANE = 'painting'
@@ -124,6 +125,12 @@ export const register: Register = on => {
 
     if (e.props.plugin !== PLUGIN || scene === undefined || (e.surface !== 'desktop' && e.surface !== 'mobile')) {
       return next(e)
+    }
+    if (e.surface === 'mobile') {
+      // A phone plays no shader, so there the picture holds still.
+      const { Svg } = $.ui.resolve(e)
+
+      return <Svg source={tall(scene)} alt={scene.alt} />
     }
     const { Shader, Svg } = $.ui.resolve(e)
     const { values, source } = hung(scene)

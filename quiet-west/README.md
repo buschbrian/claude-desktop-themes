@@ -23,7 +23,16 @@ The pictures here follow your browser's light or dark setting too.
 
 [The main page](../README.md#install) has the steps for the desktop app.
 
-The painting hangs behind the chat in the desktop app. VS Code's Claude panel has nowhere to put it there, so `/west` opens it beside the chat, holding still. The terminal shows no painting. There is a version for phones too, which has not been tried on one yet.
+The painting hangs behind the chat in the desktop app. VS Code's Claude panel has nowhere to put it there, so `/west` opens it beside the chat, holding still. The terminal shows no painting.
+
+### On a phone
+
+On a phone the painting has more sky, so the place sits low and your words lie above it. It holds still, under the app's own colors. It shows in the **Code** tab of the Claude app, and not in ordinary chats.
+
+- **A session on your computer:** with Quiet West installed there, type `/remote-control` in the session, and then open it from the Code tab on your phone.
+- **A cloud session:** plugins on your computer don't reach these. At [claude.ai/customize/plugins](https://claude.ai/customize/plugins), add `buschbrian/claude-desktop-themes` as a marketplace, turn on Quiet West, and start a new session.
+
+It was checked at the size of a phone, and not yet in the app on one. The app doesn't draw plugins in every session.
 
 ## Use
 

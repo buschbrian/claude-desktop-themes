@@ -9,7 +9,7 @@ const { readWeather } = await import('../hooks/feed.ts')
 const [folder, when, feedFile, turn] = process.argv.slice(2)
 const now = when ? Date.parse(when) : Date.now()
 const raw = feedFile ? JSON.parse(readFileSync(feedFile, 'utf8')) : undefined
-const feed = raw && { at: now, tried: now, kp: raw.kp, weather: raw.rows ? readWeather(JSON.stringify(raw.rows)) : raw.weather }
+const feed = raw && { at: now, tried: now, kp: raw.kp, kpAt: now, weather: raw.rows ? readWeather(JSON.stringify(raw.rows)) : raw.weather }
 const svg = buildScene({ now, feed, shift: Number(turn ?? 0) })
 writeFileSync(folder + '/town.svg', svg)
 console.log(svg.length, 'characters;', describe({ now, feed }))

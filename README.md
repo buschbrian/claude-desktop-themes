@@ -27,6 +27,8 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ![The paintings behind code in VS Code](pictures/vscode-background.jpg)
 
+**Phone.** In the Code tab of the Claude app, both looks can hang behind the chat, holding still. Neither has been tried on a phone yet. [How to set it up](quiet-west/README.md#on-a-phone)
+
 **Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal, iTerm and Ghostty. [More about them](mac/README.md)
 
 **Anywhere else.** `live/quiet-west.html` plays every place in a browser, or in any program that can use a web page as a background. The arrow keys turn to the next one.
