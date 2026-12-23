@@ -108,7 +108,7 @@ def painting(text):
 
 def pack(folder, out):
     """A .vsix is a zip with two lists in front."""
-    p = json.loads((folder / 'package.json').read_text(encoding='utf8')); files = [f for f in sorted(folder.rglob('*')) if f.is_file() and f.suffix != '.vsix']
+    p = json.loads((folder / 'package.json').read_text(encoding='utf8')); files = [f for f in sorted(folder.rglob('*')) if f.is_file() and f.suffix != '.vsix' and f.name != '.DS_Store']
     esc = lambda s: s.replace('&', '&amp;').replace('<', '&lt;')
     man = f'''<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="{p['name']}" Version="{p['version']}" Publisher="{p['publisher']}"/><DisplayName>{esc(p['displayName'])}</DisplayName><Description xml:space="preserve">{esc(p['description'])}</Description><Tags>theme,color-theme</Tags><Categories>{','.join(p['categories'])}</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="{p['engines']['vscode']}"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="{','.join(p['extensionKind'])}"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/><Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/></Assets></PackageManifest>'''

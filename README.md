@@ -23,7 +23,7 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ## The same places elsewhere
 
-**VS Code.** A day and a night theme for each place, sixteen in all, and, if you are willing to change VS Code's own files, the moving painting behind your code. In the Claude panel, Quiet West's `/west` opens a still painting beside the chat. [How to install them](vscode/README.md)
+**VS Code.** A day and a night theme for each place, sixteen in all. The moving painting comes with them: open it in the side bar or in a tab, and it follows your theme. VS Code has no supported way to put one behind your code, but there is a way if you are willing to change its files. In the Claude panel, Quiet West's `/west` opens a still painting beside the chat. [How to install them](vscode/README.md)
 
 ![The paintings behind code in VS Code](pictures/vscode-background.jpg)
 
