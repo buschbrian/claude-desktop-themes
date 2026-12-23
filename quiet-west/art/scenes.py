@@ -203,9 +203,9 @@ def bristlecone():
     roll = lambda q: np.roll(np.roll(q, 60, 0), 210, 1)
     f = roll(on); f[:60] = False
     l2 = roll(lit); l2[:, :210] = l2[:, 210:211]; f[:, :210] = f[:, 210:211]
-    t = norm(l2, f) * .56 + .2 + ribs(r, f, (1130, 285), 74, 3.4) * .25 + noise(r, 30, 14, 3) * .12
+    t = norm(l2, f) * .56 + .2 + ribs(r, f, (1130, 285), 74, 3.4) * .07 + crags(r, f, .32, 100, 3) * .34 + noise(r, 30, 14, 3) * .16
     f, t = jag(r, f, t, 6, 90)
-    s.rock(f, t, ramp('#7a95b2', '#9db3c8', '#c4d2dc', '#e6ebe9', '#f9f6ee', n=5), least=80, eps=1.3, soft=1.5)
+    s.rock(f, t, ramp('#7a95b2', '#9db3c8', '#c4d2dc', '#e6ebe9', '#f9f6ee', n=5), least=130, eps=1.4, soft=1.6)
     s.veil(430, 760, '#e8eff0', 0, .97, (.5, .55))
     s.mist([(1150, 600, 460, 36, .85), (760, 655, 420, 32, .9), (1460, 680, 360, 36, .95), (1250, 480, 240, 14, .5)], '#f6f8f6')
     s.firs([(x, 742 + r.normal(0, 5), r.uniform(34, 70)) for x in np.r_[r.uniform(640, 980, 15), r.uniform(1180, W, 24)]], '#8fa9b2', '#a5bcc0', '#c6d5d3', far=True)
