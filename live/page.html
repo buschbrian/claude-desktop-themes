@@ -11,8 +11,9 @@
 const SCENES = /*SCENES*/
 // Add #zion to the address to keep one, or #zion,night to keep the hour too. Otherwise a new one hangs each day.
 // The arrow keys turn to the next. The Mac program calls quietWest itself.
-const NAMES = Object.keys(SCENES), canvas = document.querySelector('canvas'), dark = matchMedia('(prefers-color-scheme: dark)')
-const today = () => { const d = new Date(); return NAMES[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % NAMES.length] }
+// The town is left out of the daily turn, so that this and the look in the Claude app hang the same place.
+const NAMES = Object.keys(SCENES), DAILY = NAMES.filter(name => name !== 'dust-and-starlight'), canvas = document.querySelector('canvas'), dark = matchMedia('(prefers-color-scheme: dark)')
+const today = () => { const d = new Date(); return DAILY[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % DAILY.length] }
 const player = play(canvas, SCENES)
 let kept, hour
 const hang = () => { const name = kept ?? today(); canvas.setAttribute('aria-label', SCENES[name].title); document.title = SCENES[name].title; return player.show(name, hour ? hour === 'night' : dark.matches) }

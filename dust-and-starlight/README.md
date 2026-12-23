@@ -4,7 +4,11 @@ A look for Claude Code in the Claude desktop app: a town of real dark-sky places
 
 ![The town, with day over some places and night over others](preview/town.svg)
 
-To install it, see [the main page](../README.md#install).
+```
+/plugin install dust-and-starlight --marketplace buschbrian/claude-desktop-themes
+```
+
+[The main page](../README.md#install) has the steps for the desktop app.
 
 The town runs west to east, so the real line between day and night crosses it. Over each place:
 

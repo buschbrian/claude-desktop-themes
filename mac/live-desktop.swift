@@ -1,14 +1,19 @@
 // Plays the paintings on the Mac desktop, behind the icons. install.sh builds it into an app.
 //
 // Each screen gets a window at the desktop's own level that shows live/quiet-west.html. It follows light and
-// dark mode, and rests when it is covered, in Low Power Mode, or when Reduce Motion is on.
+// dark mode, and rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on.
 import AppKit
+import ServiceManagement
 import WebKit
+
+/// The painting on one screen. `sight` is empty and lies over all but the edges, so it is hidden when a window
+/// fills the screen, though the painting still shows a little behind the menu bar and the Dock.
+struct Wall { let window: NSWindow, view: WKWebView, sight: NSWindow }
 
 @MainActor final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate {
     let page: URL
     let proof: URL?   // where to save one picture and quit, for checking a build
-    var windows: [NSWindow] = []
+    var walls: [CGDirectDisplayID: Wall] = [:]
     var places: [[String]] = []
     var item: NSStatusItem?
 
@@ -30,34 +35,53 @@ import WebKit
         center.addObserver(self, selector: #selector(rest), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
         center.addObserver(self, selector: #selector(powerChanged), name: .NSProcessInfoPowerStateDidChange, object: nil)
         hang()
+        if proof != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 60) { print("No picture after a minute"); exit(1) } }
     }
 
+    // Keeps the painting on each screen that is still there, so plugging one in does not blink the others.
     @objc func hang() {
-        windows.forEach { $0.close() }
-        windows = NSScreen.screens.map { screen in
-            let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
-            window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-            window.ignoresMouseEvents = true
-            window.hasShadow = false
-            window.canHide = false
-            let view = WKWebView(frame: NSRect(origin: .zero, size: screen.frame.size))
-            view.navigationDelegate = self
-            view.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
-            window.contentView = view
-            window.setFrame(screen.frame, display: true)
-            window.orderFrontRegardless()
-            return window
+        var gone = walls
+        for screen in NSScreen.screens {
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { continue }
+            let wall = gone.removeValue(forKey: id) ?? wall()
+            walls[id] = wall
+            if wall.window.frame != screen.frame { wall.window.setFrame(screen.frame, display: true) }
+            wall.sight.setFrame(screen.visibleFrame.insetBy(dx: 30, dy: 30), display: true)
         }
+        for (id, wall) in gone { wall.window.close(); wall.sight.close(); walls[id] = nil }
     }
 
+    func wall() -> Wall {
+        let view = WKWebView()
+        view.navigationDelegate = self
+        let wall = Wall(window: pane(), view: view, sight: pane())
+        wall.window.contentView = view
+        wall.sight.backgroundColor = .clear
+        wall.sight.isOpaque = false
+        load(view)
+        return wall
+    }
+
+    func pane() -> NSWindow {
+        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        window.ignoresMouseEvents = true
+        window.hasShadow = false
+        window.canHide = false
+        return window
+    }
+
+    // The page reads the place to keep from the end of its address.
+    func load(_ view: WKWebView) { view.loadFileURL(URL(string: "#" + kept, relativeTo: page) ?? page, allowingReadAccessTo: page.deletingLastPathComponent()) }
     func tell(_ view: WKWebView, _ words: String) { view.evaluateJavaScript(words + ";0", completionHandler: nil) }
     func keep(_ view: WKWebView) { tell(view, "quietWest.keep('\(kept)')") }
 
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
-        if !kept.isEmpty { keep(view) }
-        rest()
+        // The desktop picture shows until the painting is ready.
+        let painted = "const c = document.querySelector('canvas'); while (c.width === 300) await new Promise(done => setTimeout(done, 50))"
+        view.callAsyncJavaScript(painted, in: nil, in: .page) { [weak self] _ in self?.show(view) }
         view.evaluateJavaScript("quietWest.places") { [weak self] answer, _ in
             if let places = answer as? [[String]] { self?.places = places }
         }
@@ -72,12 +96,24 @@ import WebKit
         }
     }
 
+    func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError problem: Error) { failed(problem) }
+    func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError problem: Error) { failed(problem) }
+    func failed(_ problem: Error) { print("The page did not load: \(problem)"); if proof != nil { exit(1) } }
+
+    func show(_ view: WKWebView) {
+        for wall in walls.values where wall.view === view { wall.window.orderFrontRegardless(); wall.sight.orderFrontRegardless() }
+        rest()
+    }
+
+    // macOS can end the page's process, such as when memory is short.
+    func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+        view.window?.orderOut(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak view] in if let view { self?.load(view) } }
+    }
+
     @objc func rest() {
         let low = ProcessInfo.processInfo.isLowPowerModeEnabled
-        for window in windows {
-            guard let view = window.contentView as? WKWebView else { continue }
-            tell(view, "window.quietWest?.still(\(low || !window.occlusionState.contains(.visible)))")
-        }
+        for wall in walls.values { tell(wall.view, "window.quietWest?.still(\(low || !wall.sight.occlusionState.contains(.visible)))") }
     }
     // This one can arrive on another thread.
     @objc nonisolated func powerChanged() { DispatchQueue.main.async { self.rest() } }
@@ -94,11 +130,21 @@ import WebKit
         menu.addItem(.separator())
         for place in places where place.count == 2 { add(place[1], #selector(choose), place[0]) }
         menu.addItem(.separator())
+        if #available(macOS 13, *) {
+            add("Start at Login", #selector(startAtLogin))
+            menu.items.last?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
         add("Quit Quiet West", #selector(quit))
+    }
+    @available(macOS 13, *) @objc func startAtLogin() {
+        let me = SMAppService.mainApp
+        do { if me.status == .enabled { try me.unregister() } else { try me.register() } } catch { NSApp.activate(ignoringOtherApps: true); NSApp.presentError(error) }
+        // macOS can hold it back until the person allows it there.
+        if me.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
     @objc func choose(_ row: NSMenuItem) {
         kept = row.representedObject as? String ?? ""
-        for window in windows { if let view = window.contentView as? WKWebView { keep(view) } }
+        for wall in walls.values { keep(wall.view) }
     }
     @objc func quit() { NSApp.terminate(nil) }
 }
@@ -106,8 +152,10 @@ import WebKit
 let words = CommandLine.arguments
 let page = Bundle.main.url(forResource: "quiet-west", withExtension: "html") ?? URL(fileURLWithPath: "../live/quiet-west.html")
 guard FileManager.default.fileExists(atPath: page.path) else { print("No page at \(page.path)"); exit(1) }
-let app = NSApplication.shared
 let proof = words.count > 2 && words[1] == "--picture" ? URL(fileURLWithPath: words[2]) : nil
+// Another copy, such as one in a different folder, is already playing.
+if proof == nil, let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) { print("Already running"); exit(0) }
+let app = NSApplication.shared
 let desk = MainActor.assumeIsolated { Desk(page: page, proof: proof) }
 app.delegate = desk
 app.setActivationPolicy(.accessory)

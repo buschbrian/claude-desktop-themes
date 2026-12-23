@@ -6,7 +6,8 @@ Writes veils.json: the lightest veil, in percent, that keeps code at 4.5 to 1 an
 over all but the brightest and darkest hundredth of the picture (stars, the moon)."""
 import json, sys
 from pathlib import Path
-import cv2, numpy as np
+import numpy as np
+from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent.parent / 'colors'))
 from palettes import ALL, rgb
 
@@ -20,6 +21,6 @@ def readable(c, picture, veil):
 
 out = {}
 for i, c in ALL:
-    picture = cv2.resize(cv2.imread(f'{sys.argv[1]}/{i}.jpg'), (960, 600), interpolation=cv2.INTER_AREA)[..., ::-1].reshape(-1, 3) / 255
+    picture = np.asarray(Image.open(f'{sys.argv[1]}/{i}.jpg').convert('RGB'))[::3, ::3].reshape(-1, 3) / 255   # every third pixel, not their average, which would dim the stars
     out[i] = next(v for v in range(60, 100) if readable(c, picture, v)); print(i, out[i])
 (Path(__file__).parent / 'veils.json').write_text(json.dumps(out, indent=2) + '\n', encoding='utf8', newline='\n')

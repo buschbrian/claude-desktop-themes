@@ -3,6 +3,12 @@ import { expect, mock, test } from 'claude-code/testing'
 import { problems } from './look'
 import { NAMES, SCENES } from './scenes'
 
+// Noon where the test runs, on a day that begins the round again.
+const NOON = new Date(2026, 0, 1, 12).getTime()
+
+const run = (args: string) =>
+  ({ command: 'west', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } }) as const
+
 test('the desktop app will paint the palette', () => {
   expect(problems.filter(line => line.startsWith("Desktop won't paint"))).toEqual([])
 })
@@ -31,12 +37,48 @@ test('every painting draws on desktop and mobile', async $ => {
   }
 })
 
-const run = (args: string) =>
-  ({ command: 'west', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } }) as const
+test('a new painting hangs at the midnight of the person', async ($, on) => {
+  mock.store(on)
+  let now = new Date(2026, 0, 1, 23, 59).getTime()
+  on('clock.now', () => ({ value: now }))
+  const hung: unknown[] = []
+  on('theme.set', (_, e) => {
+    hung.push((e.backdrop as { scene?: string } | undefined)?.scene)
+
+    return { value: { isDrawn: true, requestId: 'r' } }
+  })
+
+  await $.command.run(run('daily'))
+  now += 2 * 60_000
+  await $.command.run(run('daily'))
+  expect(hung).toEqual([NAMES[0], NAMES[1]])
+})
+
+test('the pane shows the painting and hangs the one that is pressed', async ($, on) => {
+  mock.store(on)
+  on('clock.now', () => ({ value: NOON }))
+  on('theme.set', () => ({ value: { isDrawn: false, reason: 'an editor draws no look' } }))
+
+  for (const surface of ['vscode', 'desktop', 'mobile', 'terminal'] as const) {
+    const ui = await $.ui.mount({
+      plugin: 'quiet-west',
+      component: 'Pane',
+      requestId: 'painting',
+      surface,
+      props: { title: 'Quiet West', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+    })
+    await ui.press({ key: 'zion' })
+    expect((await ui.find({ type: 'Text', text: SCENES.zion!.title })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Svg' })) !== undefined).toBe(surface !== 'terminal')
+    await ui.press({ key: 'daily' })
+    expect((await ui.find({ type: 'Text', text: SCENES[NAMES[0]!]!.title })) !== undefined).toBe(true)
+    await ui.unmount()
+  }
+})
 
 test('/west keeps a painting, moves on, and goes back to daily', async ($, on) => {
   mock.store(on)
-  on('clock.now', () => ({ value: 0 }))
+  on('clock.now', () => ({ value: NOON }))
   const hung: unknown[] = []
   on('theme.set', (_, e) => {
     hung.push((e.backdrop as { scene?: string } | undefined)?.scene)
