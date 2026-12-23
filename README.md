@@ -27,7 +27,7 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ![The paintings behind code in VS Code](pictures/vscode-background.jpg)
 
-**Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal and iTerm. Not yet tried on a Mac. [More about them](mac/README.md)
+**Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal and iTerm. [More about them](mac/README.md)
 
 **Anywhere else.** `live/quiet-west.html` plays every place in a browser, or in any program that can use a web page as a background. The arrow keys turn to the next one.
 
