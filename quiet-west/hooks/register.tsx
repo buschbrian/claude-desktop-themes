@@ -20,6 +20,19 @@ async function current($: EngineInterface): Promise<string> {
   return isScene(kept) ? kept : NAMES[dayOf(await $.clock.now()) % NAMES.length]!
 }
 
+/**
+ * A window crops the picture evenly. One taller than wide is moved over to the place that matters, and a very wide one
+ * is moved down to take in the ground. air.ts reckons with the same distances, which are doubled in the drawing.
+ */
+function hung({ svg, air: { across, down: _, ...air } }: (typeof SCENES)[string]) {
+  const aside = Math.max(-350, Math.min(350, across - 800))
+  const rules =
+    `@media (max-aspect-ratio:1/1){svg>g{transform:translate(${-2 * aside}px,0)}}` +
+    `@media (min-aspect-ratio:5/2){svg>g{transform:translate(0,-220px)}}`
+
+  return { values: { ...air, aside }, source: svg.replace('</style>', `${rules}</style>`) }
+}
+
 /** Keeps one scene, or with no name goes back to a new one each day. Returns the one now showing. */
 async function hang($: EngineInterface, name?: string): Promise<string> {
   await (name === undefined ? $.store.delete(KEPT) : $.store.set(KEPT, name))
@@ -113,12 +126,10 @@ export const register: Register = on => {
       return next(e)
     }
     const { Shader, Svg } = $.ui.resolve(e)
-    // A tall phone keeps the right side, where the landmark is.
-    const right = e.surface === 'mobile' ? 1 : 0
-    const source = right ? scene.svg.replace('xMidYMid slice', 'xMaxYMid slice') : scene.svg
+    const { values, source } = hung(scene)
 
     return (
-      <Shader module="./air.ts" values={{ ...scene.air, right }}>
+      <Shader module="./air.ts" values={values}>
         <Svg source={source} alt={scene.alt} />
       </Shader>
     )

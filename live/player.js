@@ -2,24 +2,23 @@
 // build.py puts this together with the pictures. Nothing is fetched and nothing is sent.
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 const FRAGMENT = `precision highp float;
-uniform sampler2D scene; uniform vec2 size, all, from; uniform float time, shown;
+uniform sampler2D scene; uniform vec2 all, from; uniform float time, shown;
 uniform float water, shore, bank, boat, mist, haze, drift;
 void main() {
-  // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped evenly.
+  // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped.
   // "all" is how large the whole picture is at this window's scale, and "from" where its corner lies.
   vec2 uv = (gl_FragCoord.xy - from) / all;
-  float k = max(size.x / 1600., size.y / 900.);
-  float x = (gl_FragCoord.x - size.x / 2.) / k + 800., y = 450. - (gl_FragCoord.y - size.y / 2.) / k;
+  float x = uv.x * 1600., y = 900. - uv.y * 900.;
   vec3 c = texture2D(scene, uv).rgb;
   if (water > 1. && y > water && y < shore) {
     float deep = (y - water) / 100.;
     float edge = smoothstep(0., 5., y - water) * smoothstep(0., 16., shore - y) * smoothstep(0., 40., x - bank) * max(smoothstep(24., 70., abs(x - boat)), 1. - min(boat, 1.)) * smoothstep(24., 60., abs(x - 1555.));
     float push = (sin(y * .55 - time * 1.1 + sin(x * .013) * 2.) + .6 * sin(y * .21 + x * .02 + time * .7)) * (.7 + deep) * 1.1 * edge;
     float glint = smoothstep(.93, 1., sin(y * .9 / (.6 + deep) + sin(x * .0071 + time * .19) * 1.9 + sin(x * .0263 - y * .05 - time * .23) * 1.2 + sin(x * .0617 + y * .11) * .7 + time * .35)) * .07 * edge;
-    c = texture2D(scene, vec2(uv.x + push * k / all.x, uv.y)).rgb + glint;
+    c = texture2D(scene, vec2(uv.x + push / 1600., uv.y)).rgb + glint;
   }
   // Mist takes its color from the painting's own, so it is right by day and by night.
-  vec3 m = texture2D(scene, vec2(.5, (size.y / 2. - from.y + (450. - mist - 40.) * k) / all.y)).rgb;
+  vec3 m = texture2D(scene, vec2(.5, .956 - mist / 900.)).rgb;
   float up = (y - mist) / 62.;
   float roll = sin(x * .0062 - time * .055 + sin(y * .021 + time * .03) * 1.3) + .7 * sin(x * .0133 + y * .012 - time * .083) + .4 * sin(x * .029 - y * .03 - time * .12);
   c = mix(c, m * .94 + vec3(.05, .05, .06), clamp(exp(-up * up) * smoothstep(-.4, 1.9, roll) * .6 * haze, 0., .6));
@@ -58,7 +57,7 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
       gl.shaderSource(part, text); gl.compileShader(part); gl.attachShader(program, part)
     }
     gl.bindAttribLocation(program, 0, 'a'); gl.linkProgram(program); gl.useProgram(program)
-    at = Object.fromEntries(['size', 'all', 'from', 'time', 'shown', ...VALUES].map(n => [n, gl.getUniformLocation(program, n)]))
+    at = Object.fromEntries(['all', 'from', 'time', 'shown', ...VALUES].map(n => [n, gl.getUniformLocation(program, n)]))
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
@@ -68,8 +67,14 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
   }
 
   function measure() { const { width, height } = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, sharp), w = Math.round(width * d), h = Math.round(height * d); return box = { w, h } }
-  // How a picture lies in the window: its height for a width of 1600, whether it stands on the bottom edge, and its scale.
-  function lie(name, { w, h }) { const [, a, b, foot] = scenes[name].svg.match(/viewBox="0 0 (\d+) (\d+)" preserveAspectRatio="xMidY(M..)/), high = 1600 * b / a; return { high, low: foot === 'Max', k: Math.max(w / 1600, h / high) } }
+  // How a picture lies in the window: its scale, its size, and how much of it is off the left and the top.
+  // The more is cropped, the nearer the place that matters in it comes to the middle.
+  function lie(name, { w, h }) {
+    const { svg, air } = scenes[name], [, a, b, foot] = svg.match(/viewBox="0 0 (\d+) (\d+)" preserveAspectRatio="xMidY(M..)/), high = 1600 * b / a, k = Math.max(w / 1600, h / high)
+    const W = Math.max(w, Math.ceil(1600 * k - .01)), H = Math.max(h, Math.ceil(high * k - .01))
+    const lean = (full, part, at) => { const lost = full - part, to = Math.min(Math.max(full * at - part / 2, 0), lost); return Math.round(lost / 2 + (to - lost / 2) * Math.min(1, 2 * lost / full) ** 2) }
+    return { k, W, H, left: lean(W, w, (air.across || 800) / 1600), top: foot === 'Max' ? H - h : lean(H, h, (air.down || 450) / 900) }
+  }
   const moving = () => gl && !held && !document.hidden && !calm.matches
 
   // The whole picture is kept, not only what the window shows, so a window can change shape without waiting for a new one.
@@ -77,22 +82,34 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
     const mine = ++turn, { w, h } = measure()
     if (!on || !w || !h) return
     asked = box
-    const { name, night } = on, { high, low, k } = lie(name, box), over = (full, part) => part + 2 * Math.ceil((full - part) / 2 - .01)   // even on both sides, so its pixels land on the window's
-    const W = over(1600 * k, w), H = over(high * k, h)
+    const { name, night } = on, { W, H, left, top } = lie(name, box)
     const most = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096 : 1 / 0, less = Math.min(1, most / Math.max(W, H))
     const image = new Image()
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(lit(scenes[name].svg, night).replace('<svg ', `<svg width="${Math.floor(W * less)}" height="${Math.floor(H * less)}" `).replace(' slice"', ' meet"'))
     await image.decode()
     if (mine !== turn) return
-    if (!gl) { canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(image, (w - W) / 2, low ? h - H : (h - H) / 2); return }
+    if (!gl) { canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(image, -left, -top); return }
     if (gl.isContextLost()) return
-    const next = { name, night, low, k, W, H, air: scenes[name].air, texture: gl.createTexture() }
-    gl.bindTexture(gl.TEXTURE_2D, next.texture)
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+    const next = { name, night, air: scenes[name].air, texture: sheet() }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image)
     if (now?.name === name && now.night === night) gl.deleteTexture(now.texture)   // the same picture at a new size
-    else { if (before) gl.deleteTexture(before.texture); before = now; fade = before && moving() ? 0 : 1 }
+    else {
+      if (fade < 1 && before && moving()) {   // changed again halfway through a fade: carry on from what is on the screen
+        draw()
+        const seen = { air: {}, texture: sheet() }
+        gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, canvas.width, canvas.height, 0)
+        gl.deleteTexture(now.texture); now = seen
+      }
+      if (before) gl.deleteTexture(before.texture)
+      before = now; fade = before && moving() ? 0 : 1
+    }
     now = next; draw()
+  }
+  function sheet() {
+    const texture = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+    return texture
   }
   function draw() {
     if (!now || gl.isContextLost()) return
@@ -100,14 +117,14 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
     if (!w || !h) return
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h) }
     if (fade >= 1 && before) { gl.deleteTexture(before.texture); before = undefined }
-    gl.uniform2f(at.size, w, h); gl.uniform1f(at.time, clock)
+    gl.uniform1f(at.time, clock)
     for (const one of before ? [before, now] : [now]) {
       const top = one === now && before
       top ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND)
       gl.bindTexture(gl.TEXTURE_2D, one.texture)
-      const grown = lie(one.name, box).k / one.k, W = one.W * grown, H = one.H * grown
-      gl.uniform2f(at.all, W, H); gl.uniform2f(at.from, (w - W) / 2, one.low ? 0 : (h - H) / 2); gl.uniform1f(at.shown, top ? fade * fade * (3 - 2 * fade) : 1)
-      for (const n of VALUES) gl.uniform1f(at[n], one.air[n])
+      const { W, H, left, top: up } = one.name ? lie(one.name, box) : { W: w, H: h, left: 0, top: 0 }
+      gl.uniform2f(at.all, W, H); gl.uniform2f(at.from, -left, h - H + up); gl.uniform1f(at.shown, top ? fade * fade * (3 - 2 * fade) : 1)
+      for (const n of VALUES) gl.uniform1f(at[n], one.air[n] ?? 0)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
   }
@@ -123,7 +140,7 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
     const { w, h } = measure()
     draw(); clearTimeout(later)
     // Finer or coarser pixels are only worth painting for once the window has come to rest.
-    if (!on || !asked || lie(on.name, asked).k !== lie(on.name, box).k || (asked.w - w) % 2 || (asked.h - h) % 2 || !gl && (asked.w !== w || asked.h !== h)) later = setTimeout(paint, 200)
+    if (!on || !asked || lie(on.name, asked).k !== lie(on.name, box).k || !gl && (asked.w !== w || asked.h !== h)) later = setTimeout(paint, 200)
   }
   // A window carried to another screen can keep its size and still need more or fewer pixels.
   function screen() { density?.removeEventListener('change', screen); density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`); density.addEventListener('change', screen); if (on) resized() }

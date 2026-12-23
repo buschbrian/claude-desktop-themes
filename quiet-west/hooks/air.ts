@@ -2,14 +2,15 @@
 // All plain numbers, so art/play.html can run the same file without a GPU.
 import { abs, clamp, cos, exp, floor, fract, max, picture, pointers, scene, shader, sin, size, smoothstep, sqrt, time, values, vec2, vec4 } from 'claude-code/shader'
 
-const v = values({ water: [0, 900], shore: [0, 900], bank: [0, 1600], boat: [0, 1600], right: [0, 1], mist: [0, 900], haze: [0, 1], drift: [0, 1] })
+const v = values({ water: [0, 900], shore: [0, 900], bank: [0, 1600], boat: [0, 1600], aside: [-350, 350], mist: [0, 900], haze: [0, 1], drift: [0, 1] })
 
 const breeze = picture(p => {
-  // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped
-  // to fit: evenly on a desktop, from the left on a phone.
+  // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped evenly,
+  // but moved over in a tall window and up in a very wide one. register.tsx moves the drawing the same way.
   const k = max(size.x / 1600, size.y / 900)
-  const x = (p.point.x - size.x / 2) / k + 800 + v.right * (800 - size.x / 2 / k)
-  const y = 450 - (p.point.y - size.y / 2) / k
+  const x = (p.point.x - size.x / 2) / k + 800 + (size.x > size.y ? 0 : v.aside)
+  const up = size.x < size.y * 2.5 ? 0 : 110
+  const y = 450 + up - (p.point.y - size.y / 2) / k
   let r = 0
   let g = 0
   let b = 0
@@ -44,10 +45,10 @@ const breeze = picture(p => {
   }
 
   // Mist takes its color from the painting's own, so it is right by day and by night.
-  const m = scene.sample(vec2(0.5, 0.5 + ((450 - v.mist - 40) * k) / size.y))
-  const up = (y - v.mist) / 62
+  const m = scene.sample(vec2(0.5, 0.5 + ((410 + up - v.mist) * k) / size.y))
+  const high = (y - v.mist) / 62
   const roll = sin(x * 0.0062 - time * 0.055 + sin(y * 0.021 + time * 0.03) * 1.3) + 0.7 * sin(x * 0.0133 + y * 0.012 - time * 0.083) + 0.4 * sin(x * 0.029 - y * 0.03 - time * 0.12)
-  const fog = clamp(exp(-up * up) * smoothstep(-0.4, 1.9, roll) * 0.6 * v.haze * (1 - 0.75 * near), 0, 0.6)
+  const fog = clamp(exp(-high * high) * smoothstep(-0.4, 1.9, roll) * 0.6 * v.haze * (1 - 0.75 * near), 0, 0.6)
   r = r * (1 - fog) + (m.r * 0.94 + 0.05) * fog
   g = g * (1 - fog) + (m.g * 0.94 + 0.05) * fog
   b = b * (1 - fog) + (m.b * 0.94 + 0.06) * fog
