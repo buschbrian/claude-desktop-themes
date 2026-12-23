@@ -150,17 +150,19 @@ class Scene:
         s.to = s.land
 
     # -- plumbing ---------------------------------------------------------
+    # Classes tell live/player.js what may move: l1 to l9 leaves, by the size of a clump, h grass and f firs, which bend from the root,
+    # o open water, and b a boat.
     def add(s, x): s.to.append(x)
     def layer(s, which): s.to = getattr(s, which); return s
     def ident(s): s.ids += 1; return 'g%d' % s.ids
     def fill(s, polys, color, o=None, extra=''):
         d = path(polys, True)
         if d: s.add(f'<path d="{d}" fill="{color}"' + (f' opacity="{o}"' if o else '') + extra + '/>')
-    def stroke(s, lines, color, w, o=None):
+    def stroke(s, lines, color, w, o=None, extra=''):
         if not len(lines): return
         if len(lines) > 60:   # neighbours next to each other, so each move is a small number
             lines = sorted(lines, key=lambda l: (l[0][0] // 14, l[0][1] * (1 if (l[0][0] // 14) % 2 else -1)))
-        s.add(f'<path d="{path(lines)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
+        s.add(f'<path d="{path(lines)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + extra + '/>')
     def dab(s, pts, color, w, o=None):
         if not len(pts): return
         s.add(f'<path d="{dots(pts)}" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
@@ -277,7 +279,7 @@ class Scene:
             o = f'<path d="{path([q0], True)}" fill="{colors[0]}" opacity=".3"/>'
             for col, f, w in zip(colors, share, size):
                 m = int(len(g) * f); v = np.array([s.r2.integers(2, 4), s.r2.integers(-3, 3)]); o += f'<path d="{flecks(g[q[k:k+m]], v)}" stroke="{col}" stroke-width="{round(w*2,1)}"/>'; k += m
-            s.defs.append(f'<g id="{i}">{o}</g>')
+            s.defs.append(f'<g id="{i}" class="l{min(round(r / 2.6), 9)}">{o}</g>')
         tips = tips[(tips[:, 0] > -40) & (tips[:, 0] < W + 40) & (tips[:, 1] > -40)]
         cell = np.floor(tips / (r * spacing)).astype(int)   # one clump is enough where twigs crowd
         tips = tips[np.unique(cell, axis=0, return_index=True)[1]]
@@ -301,7 +303,7 @@ class Scene:
                     if ww > 5: b.append([(sg * 1.5, y1 - 2), (sg * ww * .5, y1 + dr * .32), (sg * ww * .92, y1 + dr * .95), (sg * ww * .48, y1 + dr * .55 + t * .4)])
                     if ww > 6 and (sg < 0 or q.random() < .4): c.append([(sg * ww * .22, y1 + dr * .06), (sg * ww * .56, y1 + dr * .4), (sg * ww * .9, y1 + dr * .9)])
                 y += q.uniform(4.2, 6.6) + y * .014
-            s.defs.append(f'<path id="{i}" d="{path(a, True)}" fill="{dark}"/>' if far else f'<g id="{i}"><path d="{path(a, True)}" fill="{dark}"/><path d="{path(b, True)}" fill="{mid}"/><path d="{path(c)}" fill="none" stroke="{light}" stroke-width="1.8"/></g>')
+            s.defs.append(f'<path id="{i}" d="{path(a, True)}" fill="{dark}"/>' if far else f'<g id="{i}" class="f"><path d="{path(a, True)}" fill="{dark}"/><path d="{path(b, True)}" fill="{mid}"/><path d="{path(c)}" fill="none" stroke="{light}" stroke-width="1.8"/></g>')
         for x, y, h in sorted(spots, key=lambda q: q[1]):
             k = h / 200; f = s.rng.choice([-1, 1])
             s.add(f'<use href="#{s.rng.choice(ks)}" transform="translate({round(x*2)} {round((y-h)*2)})scale({round(k*f*s.rng.uniform(.85,1.1),2)} {round(k,2)})"/>')
@@ -313,7 +315,7 @@ class Scene:
             for x in np.sort(s.rng.uniform(-22, 22, fan * 4)):
                 h = tall * s.rng.uniform(.4, 1.15); b = s.rng.normal(lean, .35) * h; y = s.rng.normal(0, 2)
                 l.append([(x, y), (x + b * .35, y - h * .6), (x + b, y - h)])
-            s.defs.append(f'<path id="{i}" d="{path(l)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"/>')
+            s.defs.append(f'<path id="{i}" class="h" d="{path(l)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"/>')
         for x, y in spots[::4]: s.add(f'<use href="#{s.rng.choice(ks)}" x="{round(x*2)}" y="{round(y*2)}"/>')
     def boulders(s, spots, ramp):
         """Low stones, each a few facets."""
@@ -336,7 +338,7 @@ class Scene:
         for _ in range(n):
             t = s.rng.random() ** 1.3; y = y0 + (y1 - y0) * t; x = s.rng.uniform(-50, W); L = s.rng.uniform(20, 60) * (1 + 3 * t)
             l.append([(x, y), (x + L * .5, y + s.rng.normal(0, .6)), (x + L, y)])
-        s.stroke(l, color, w, o)
+        s.stroke(l, color, w, o, ' class="o"')
 
     # -- small marks --------------------------------------------------------
     def birds(s, x, y, n, color, size=7):
@@ -345,9 +347,9 @@ class Scene:
             a, b, z = x + s.rng.normal(0, 46), y + s.rng.normal(0, 16), size * s.rng.uniform(.6, 1.1)
             l.append([(a - z, b - z * .28), (a - z * .45, b - z * .42), (a, b), (a + z * .5, b - z * .5), (a + z, b - z * .22)])
         s.add('<g class="d">'); s.stroke(l, color, 1.1, .75); s.add('</g>')
-    def shape(s, x, y, k, parts, flip=1):
+    def shape(s, x, y, k, parts, flip=1, extra=''):
         """A small figure from hand-written paths, feet at x, y."""
-        s.add(f'<g transform="translate({round(x*2)} {round(y*2)})scale({round(2*k*flip,3)} {round(2*k,3)})">' + ''.join(f'<path d="{d}" ' + (f'fill="{c}"' if not c.startswith('/') else f'fill="none" stroke="{c[1:].split()[0]}" stroke-width="{c.split()[1]}"') + '/>' for d, c in parts) + '</g>')
+        s.add(f'<g{extra} transform="translate({round(x*2)} {round(y*2)})scale({round(2*k*flip,3)} {round(2*k,3)})">' + ''.join(f'<path d="{d}" ' + (f'fill="{c}"' if not c.startswith('/') else f'fill="none" stroke="{c[1:].split()[0]}" stroke-width="{c.split()[1]}"') + '/>' for d, c in parts) + '</g>')
     def strand(s, pts, w0, w1, tones, grain=5, twist=.5, power=1.):
         """One stem of old bare wood: a shaded side, a lit side, and grain that winds along it."""
         c = spline(pts, 10 if FINE else 4 if w0 < 20 else 7); n = len(c); d = np.gradient(c, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]; m = np.stack([-d[:, 1], d[:, 0]], 1)
@@ -399,7 +401,7 @@ class Scene:
         if hasattr(s, 'mirror'):
             Y, g, top_c, o = s.mirror
             far = f'<use href="#far" transform="translate(0 {round(Y*(1+s.squash))})scale(1-{s.squash})"/>' if s.far else ''
-            body += f'<g clip-path="url(#w)"><rect y="{Y}" width="3200" height="1800" fill="url(#wt)"/><g opacity="{o}" filter="url(#r)">{far}<use href="#land" transform="translate(0 {2*Y})scale(1-1)"/></g><rect y="{Y}" width="3200" height="{1800-Y}" fill="{g}"/></g>'
+            body += f'<g clip-path="url(#w)"><rect y="{Y}" width="3200" height="1800" fill="url(#wt)"/><g opacity="{o}" filter="url(#r)">{far}<use href="#land" transform="translate(0 {2*Y})scale(1-1)"/></g><rect y="{Y}" width="3200" height="{1800-Y}" fill="{g}" class="o"/></g>'
             s.defs.append(f'<linearGradient id="wt" class="v"><stop stop-color="{top_c}"/></linearGradient><clipPath id="w"><path d="M0 {Y}H3200V1800H0z"/></clipPath><filter id="r" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".003 .042" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="18" xChannelSelector="R" yChannelSelector="A"/></filter>')
         lamps = ''.join(s.lamps)
         if moon and hasattr(s, 'waterline') and phase > .3:

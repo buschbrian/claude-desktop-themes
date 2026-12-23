@@ -37,7 +37,7 @@ def tetons():
     far = on & (dist > 7000)
     t = drawn(far, lit + rough * .3, dist, z, 14, .8) * .74 + rills(np.random.default_rng(4), far, dist, z, 150, 30) * .12 + snow * .3 - .05
     far, t = jag(r, far, t, 7)
-    s.rock(far, t, ramp('#6a87ab', '#8ba3c0', '#bccbdc', '#f0dcd6', '#fdeee4', n=5), least=64, eps=1.15, soft=.8)
+    s.rock(far, t, ramp('#6a87ab', '#8ba3c0', '#bccbdc', '#f0dcd6', '#fdeee4', n=5), least=70, eps=1.18, soft=.8)
     s.veil(505, 700, '#ecebf0', 0, .94, (.45, .3))
     s.mist([(300, 640, 460, 42, .9), (900, 610, 420, 30, .8), (1420, 640, 380, 46, .9), (1130, 622, 230, 34, .55), (600, 634, 210, 36, .5)], '#f8f4f4')
     s.layer('land')
@@ -64,7 +64,7 @@ def tetons():
     s.water(733, '#e6e3ea', '#9fbad4', open='M0 1466H3200V1800H830L640 1690H0z')
     s.layer('front')
     s.ripples(46, '#f5fafb', 742, 880, 1, .6); s.ripples(20, '#7f9fb8', 760, 890, 1, .35)
-    s.shape(640, 792, 1.15, F.canoe('#b8402c')); s.ripples(5, '#f5fafb', 793, 797, 1, .5)
+    s.shape(640, 792, 1.15, F.canoe('#b8402c'), extra=' class="b"'); s.ripples(5, '#f5fafb', 793, 797, 1, .5)
     # The old cottonwood on the near bank, reaching in over the water.
     s.fill([[(-10, 846), (60, 826), (150, 820), (250, 832), (330, 850), (380, 872), (410, 910), (-10, 910)]], '#51685d')
     s.fill([[(-10, 842), (60, 823), (150, 817), (245, 829), (322, 847), (240, 846), (150, 834), (60, 838), (-10, 858)]], '#a8b385')
@@ -423,7 +423,7 @@ def golden_gate():
     s.water(792, '#d5e2e4', '#86adbc', .62, open='M0 1584H3200V1800H790L640 1700L560 1584z')
     s.layer('front')
     s.ripples(50, '#f7fbfb', 798, 890, 1.1, .6); s.ripples(16, '#7f9fb5', 805, 890, 1, .35)
-    x0, y0 = 1010, 838; s.fill([[(x0 + 1, y0 + 5), (x0 + 2, y0 + 42), (x0 + 22, y0 + 6)], [(x0 - 2, y0 + 5), (x0 - 3, y0 + 36), (x0 - 16, y0 + 6)]], '#f4f5ef', .38); s.fill([[(x0 - 22, y0 - 5), (x0 + 26, y0 - 5), (x0 + 18, y0 + 3), (x0 - 16, y0 + 3)]], '#3f4d5c'); s.fill([[(x0 + 1, y0 - 7), (x0 + 1, y0 - 62), (x0 + 25, y0 - 8)]], '#fbf8ef'); s.fill([[(x0 - 2, y0 - 7), (x0 - 2, y0 - 54), (x0 - 18, y0 - 8)]], '#e3e6e2'); s.stroke([[(x0, y0 - 5), (x0, y0 - 66)]], '#4b4c46', 1.2); s.stroke([[(x0 - 14, y0 + 6), (x0 + 10, y0 + 6)], [(x0 - 6, y0 + 10), (x0 + 4, y0 + 10)]], '#f7fbfb', 1)
+    s.add('<g class="b">'); x0, y0 = 1010, 838; s.fill([[(x0 + 1, y0 + 5), (x0 + 2, y0 + 42), (x0 + 22, y0 + 6)], [(x0 - 2, y0 + 5), (x0 - 3, y0 + 36), (x0 - 16, y0 + 6)]], '#f4f5ef', .38); s.fill([[(x0 - 22, y0 - 5), (x0 + 26, y0 - 5), (x0 + 18, y0 + 3), (x0 - 16, y0 + 3)]], '#3f4d5c'); s.fill([[(x0 + 1, y0 - 7), (x0 + 1, y0 - 62), (x0 + 25, y0 - 8)]], '#fbf8ef'); s.fill([[(x0 - 2, y0 - 7), (x0 - 2, y0 - 54), (x0 - 18, y0 - 8)]], '#e3e6e2'); s.stroke([[(x0, y0 - 5), (x0, y0 - 66)]], '#4b4c46', 1.2); s.stroke([[(x0 - 14, y0 + 6), (x0 + 10, y0 + 6)], [(x0 - 6, y0 + 10), (x0 + 4, y0 + 10)]], '#f7fbfb', 1); s.add('</g>')
     # Headland and cypress.
     on = yy > 800 + 150 * np.clip((np.arange(W) - 190) / 260., 0, 1) ** 1.5 - 34 * np.exp(-((np.arange(W) - 70) / 130.) ** 2) + noise(r, 26, 2, 4)[300] * 6
     s.rock(on & (np.arange(W) < 470), comb(.8 - np.clip((yy - 800) / 140, 0, .6) + crags(r, on, .4, 160, 8) * .3 + noise(r, 60, 50, 3) * .2, on, 26, 4), ramp('#4f6468', '#75898a', '#a9b5a6', '#dcd9b8', n=5), 40, 1)
