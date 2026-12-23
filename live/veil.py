@@ -21,6 +21,6 @@ def readable(c, picture, veil):
 
 out = {}
 for i, c in ALL:
-    picture = np.asarray(Image.open(f'{sys.argv[1]}/{i}.jpg').convert('RGB').resize((960, 600), Image.Resampling.BOX)).reshape(-1, 3) / 255
+    picture = np.asarray(Image.open(f'{sys.argv[1]}/{i}.jpg').convert('RGB'))[::3, ::3].reshape(-1, 3) / 255   # every third pixel, not their average, which would dim the stars
     out[i] = next(v for v in range(60, 100) if readable(c, picture, v)); print(i, out[i])
 (Path(__file__).parent / 'veils.json').write_text(json.dumps(out, indent=2) + '\n', encoding='utf8', newline='\n')
