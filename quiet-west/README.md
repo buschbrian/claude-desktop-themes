@@ -6,11 +6,14 @@ A look for Claude Code in the Claude desktop app: seven places in the American W
 
 The pictures here follow your browser's light or dark setting too.
 
-| | |
-| --- | --- |
-| ![Tetons, Mormon Row](preview/tetons.svg) | ![Mount Rainier, Reflection Lakes](preview/rainier.svg) |
-| ![Monument Valley](preview/monument-valley.svg) | ![The Watchman, Zion](preview/zion.svg) |
-| ![Bristlecone pine under Wheeler Peak](preview/bristlecone.svg) | ![Golden Gate](preview/golden-gate.svg) |
+<p>
+<img src="preview/tetons.svg" alt="Tetons, Mormon Row" width="49%">
+<img src="preview/rainier.svg" alt="Mount Rainier, Reflection Lakes" width="49%">
+<img src="preview/monument-valley.svg" alt="Monument Valley" width="49%">
+<img src="preview/zion.svg" alt="The Watchman, Zion" width="49%">
+<img src="preview/bristlecone.svg" alt="Bristlecone pine under Wheeler Peak" width="49%">
+<img src="preview/golden-gate.svg" alt="Golden Gate" width="49%">
+</p>
 
 ## Install
 

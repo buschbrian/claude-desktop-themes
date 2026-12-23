@@ -8,9 +8,10 @@ Seven places in the American West: the Tetons, Monument Valley, Delicate Arch, a
 
 ![Delicate Arch with the La Sal Mountains behind](quiet-west/preview/delicate-arch.svg)
 
-| | |
-| --- | --- |
-| ![Tetons, Mormon Row](quiet-west/preview/tetons.svg) | ![Mount Rainier, Reflection Lakes](quiet-west/preview/rainier.svg) |
+<p>
+<img src="quiet-west/preview/tetons.svg" alt="Tetons, Mormon Row" width="49%">
+<img src="quiet-west/preview/rainier.svg" alt="Mount Rainier, Reflection Lakes" width="49%">
+</p>
 
 ## Dust & Starlight
 
