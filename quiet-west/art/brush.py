@@ -76,14 +76,6 @@ def crags(rng, on, slant=.5, across=190, down=5, h=H, w=W):
         o += a * (1 - 2 * np.abs(cv2.remap(n, xx + w / 2 + yy * sl + bend, yy + bend * .4, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)) * 1.6)
     return np.where(on, o / 2.6, 0)
 
-def ribs(rng, on, top, across=60, along=3.2, bend=.05):
-    """Ridges and gullies running down from a summit, the way snow and water leave them."""
-    yy, xx = np.mgrid[0:H, 0:W].astype('f4'); x, y = xx - top[0], np.maximum(yy - top[1] + 60, 8)
-    a = np.arctan2(x, y) + noise(rng, 7, 7, 3) * bend; d = np.hypot(x, y)
-    n = noise(rng, across, along, 4)
-    o = 1 - 2.6 * np.abs(cv2.remap(n, ((a / np.pi + .5) * (W - 1)).astype('f4'), np.clip(d / 1300 * H, 0, H - 1).astype('f4'), cv2.INTER_LINEAR))
-    return np.where(on, o, 0)
-
 def along(t, vx, vy, reach):
     """Blur a tone along a field of directions, whichever way round each one points."""
     yy, xx = np.mgrid[0:H, 0:W].astype('f4'); o = t.copy()
@@ -94,17 +86,23 @@ def along(t, vx, vy, reach):
             qx, qy = (cv2.remap(v, x, y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE) for v in (vx, vy)); k = np.sign(qx * px + qy * py) + 1e-6; px, py = qx * k, qy * k
     return o / (reach // 2 * 2 + 1)
 
+def level(a, on, s):
+    """Smooth a field without letting in anything from past its edge."""
+    return cv2.GaussianBlur(np.where(on, a, 0).astype('f4'), (0, 0), s) / np.maximum(cv2.GaussianBlur(on.astype('f4'), (0, 0), s), .05)
+
+def fall(on, dist, z, fov=.7):
+    """Which way ice and water would run down each face, as seen from here."""
+    d = np.exp(level(np.log(np.maximum(dist, 1)), on, 5)); a = (np.arange(W) - W / 2) / W * fov
+    g = [np.gradient(q)[::-1] for q in (d * np.sin(a), d * np.cos(a), level(z, on, 5))]; (zx, zy), dot = g[2], lambda i, j: sum(q[i] * q[j] for q in g)
+    x = dot(0, 1) * zy - dot(1, 1) * zx; y = dot(0, 1) * zx - dot(0, 0) * zy
+    for s in (0, 3): k = np.maximum(np.hypot(x, y), 1e-9); x, y = x / k, y / k; x, y = (level(q, on, 3) if not s else q for q in (x, y))
+    return x.astype('f4'), y.astype('f4')
+
 def comb(t, on, reach=12, wide=1.8):
     """Draw a tone out along its own grain, so ridges and gullies become strokes and not blots."""
     t = np.where(on, t, t[on].mean()).astype('f4'); g = cv2.GaussianBlur(t, (0, 0), 1.4); gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
     a, b, c = (cv2.GaussianBlur(q, (0, 0), wide) for q in (gx * gx, gx * gy, gy * gy))
     th = .5 * np.arctan2(2 * b, a - c) + np.pi / 2; return along(t, np.cos(th), np.sin(th), reach)
-
-def couloirs(rng, on, dist, across=150, reach=44, lean=190.):
-    """Ribs and gullies running down each face the way it falls: where ground draws away to the right, it falls to the right."""
-    d = np.where(on, np.log(np.maximum(dist, 1)), 0).astype('f4'); w = cv2.GaussianBlur(on.astype('f4'), (0, 0), 7); d = np.where(on, d, 0) + np.where(on, 0, d[on].mean())
-    dx = cv2.GaussianBlur(np.clip(cv2.Sobel(d, cv2.CV_32F, 1, 0) / 8, -.02, .02), (0, 0), 7) * lean; k = np.hypot(dx, 1)
-    n = noise(rng, across, across * .45, 3); n = along(n, dx / k, 1 / k, reach); n /= n.std(); return np.where(on, 1 - 1.5 * np.abs(n), 0)
 
 def carry(rng, on, t):
     """Run a landform on down behind the haze, where the elevation was left out for being too near."""
