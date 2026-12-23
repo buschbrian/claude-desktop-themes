@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { moonSeen, seen, sunAt } from './astro'
 import type { Weather } from './feed'
-import { FRESH_MS, KEY, readKp, readWeather, STALE_MS } from './feed'
+import { FRESH_MS, KEY, readKp, readWeather, refresh, STALE_MS } from './feed'
 import { ANSWER, ANSWER_AT } from './fixture'
 import { problems } from './look'
 import { PLACES } from './places'
@@ -51,7 +51,7 @@ test('sun and moon agree with the night-sky script', () => {
 test('a real answer reads as weather, and half an answer is refused', () => {
   expect(weather.length).toBe(PLACES.length)
   expect(weather[PLACES.findIndex(p => p.id === 'pic')]!.code).toBe(75)
-  expect(readKp(KP)).toBe(0.33)
+  expect(readKp(KP)).toEqual({ kp: 0.33, kpAt: Date.parse('2026-12-22T00:00:00Z') })
   expect(() => readWeather(JSON.stringify(ANSWER.slice(1)))).toThrow()
   expect(() => readWeather('{"error":true}')).toThrow()
 })
@@ -169,6 +169,67 @@ test('offline, the town still draws', async ($, on) => {
   await ui.unmount()
 })
 
+test('a session that opens while another is asking has the answer a minute later', async ($, on) => {
+  let fetches = 0
+  const clock = mock.clock(on, { now: ANSWER_AT })
+  // What the store holds between the other session's claim and its answer.
+  let held: unknown = { at: 0, tried: ANSWER_AT - FRESH_MS + 600_000, weather: [] }
+  on('store.get', () => ({ value: held, version: 1 }))
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 'r' } }))
+  on('command.register', () => ({ value: { command: 'sky-town' } }))
+  on('http.fetch', () => { fetches++; return { deny: 'no' } })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  held = feed
+  await clock.advance(61_000)
+  const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' })
+  expect(JSON.stringify(await ui.find({ type: 'Svg' }))).toContain('partly cloudy')
+  expect(fetches).toBe(0)
+  await ui.unmount()
+})
+
+/** One refresh against a held feed, with the weather answering and Kp as given. */
+const refreshed = async (held: unknown, now: number, kp?: string) => {
+  let fetches = 0
+  const engine = {
+    store: { get: async () => ({ value: held, version: 1 }), set: async () => ({ isSet: true, version: 2 }) },
+    http: { fetch: async (url: string) => { fetches++; const text = url.includes('open-meteo') ? JSON.stringify(ANSWER) : kp; return { ok: text !== undefined, text } } },
+  }
+  return { feed: await refresh(engine as unknown as Parameters<typeof refresh>[0], now), fetches }
+}
+
+test('an old Kp is dropped, so no aurora stays up after its storm', async () => {
+  const storm = { ...feed, kp: 8, kpAt: ANSWER_AT }
+  expect((await refreshed(storm, ANSWER_AT + 8 * HOUR)).feed.kp).toBe(8)
+  expect((await refreshed(storm, ANSWER_AT + 10 * HOUR)).feed.kp).toBe(undefined)
+  expect((await refreshed(undefined, ANSWER_AT + 48 * HOUR, KP)).feed.kp).toBe(undefined)
+})
+
+test('a clock set back does not stop the weather', async () => {
+  const ahead = { ...feed, at: ANSWER_AT + 48 * HOUR, tried: ANSWER_AT + 48 * HOUR }
+  expect((await refreshed(ahead, ANSWER_AT)).fetches).toBe(2)
+})
+
+test('offline, most windows still go out after midnight', () => {
+  // Late evening in Chile, one in the morning at Pic du Midi, two or so in Namibia.
+  const svg = buildScene({ now: Date.parse('2027-01-15T01:20:00Z') })
+  const light = [...svg.matchAll(/<g class="p(\d)" style="--g:([\d.]+)" transform/g)].sort((a, b) => Number(a[1]) - Number(b[1])).map(m => Number(m[2]))
+  expect(light[PLACES.findIndex(p => p.id === 'elqui')]).toBe(0.95)
+  expect(light[PLACES.findIndex(p => p.id === 'pic')]).toBe(0.22)
+  expect(light[PLACES.findIndex(p => p.id === 'namib')]).toBe(0.22)
+})
+
+test('a walk draws the leaving plot again past the other end, so no gap opens', () => {
+  for (const [from, x, edge] of [[1, -1600, 'M-200 1000'], [-1, 1600, 'L1800 1000Z']] as const) {
+    const svg = buildScene({ now: ANSWER_AT, feed, from })
+    expect(svg).toContain('<use href="#u-art" x="' + x + '"/>')
+    expect(svg).toContain('<use href="#u-home" x="' + x + '"/>')
+    expect(/<path class="zf" d="([^"]+)"/.exec(svg)![1]).toContain(edge)
+  }
+  expect(buildScene({ now: ANSWER_AT, feed }).includes('u-art')).toBe(false)
+})
+
 test('a session nothing draws for asks for nothing', async ($, on) => {
   let fetches = 0
   const clock = mock.clock(on, { now: ANSWER_AT })
@@ -194,5 +255,6 @@ test('the board lists every place', async ($, on) => {
   })
   for (const place of PLACES) expect((await ui.find({ type: 'Text', text: new RegExp(place.name) })) !== undefined).toBe(true)
   expect((await ui.find({ type: 'Text', text: /Open-Meteo/ })) !== undefined).toBe(true)
+  expect((await ui.find({ type: 'Svg' })) !== undefined).toBe(true)
   await ui.unmount()
 })

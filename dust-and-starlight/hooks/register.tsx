@@ -2,7 +2,7 @@ import type { Register } from 'claude-code'
 
 import { seen, showerOn } from './astro'
 import type { Feed } from './feed'
-import { FRESH_MS, refresh } from './feed'
+import { isDue, refresh } from './feed'
 import { LOOK, PLUGIN, problems, SCENE_NAME } from './look'
 import type { Moment, View } from './scene'
 import { bestOf, buildScene, describe, fahrenheit, viewsOf, words } from './scene'
@@ -32,6 +32,14 @@ export const register: Register = on => {
 
   const moment = (now: number): Moment => ({ now: Math.floor(now / STEP_MS) * STEP_MS, feed, shift, from })
   const keyOf = (m: Moment) => [m.now, feed?.at ?? 0, shift, from].join('|')
+  /** Leaves the picture for this moment in `svg` and `alt`, and draws it only when it has changed. */
+  const draw = (m: Moment) => {
+    isSeen = true
+    if (keyOf(m) === drawnFor) return
+    svg = buildScene(m)
+    alt = describe(m)
+    drawnFor = keyOf(m)
+  }
 
   on('session.start', async ($, e, next) => {
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
@@ -45,7 +53,7 @@ export const register: Register = on => {
       try {
         if (!isSeen) return
         const now = await $.clock.now()
-        if (feed === undefined || now - feed.tried >= FRESH_MS) feed = await refresh($, now)
+        if (isDue(feed, now)) feed = await refresh($, now)
         if (drawnFor !== '' && keyOf(moment(now)) !== drawnFor) {
           from = 0
           $.ui.invalidate('ui.render')
@@ -72,13 +80,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if (e.props.plugin !== PLUGIN || e.props.scene !== SCENE_NAME) return next(e)
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
-    isSeen = true
-    const now = moment(await $.clock.now())
-    if (keyOf(now) !== drawnFor) {
-      svg = buildScene(now)
-      alt = describe(now)
-      drawnFor = keyOf(now)
-    }
+    draw(moment(await $.clock.now()))
     const { Svg } = $.ui.resolve(e)
 
     return <Svg source={svg} alt={alt} isInteractive />
@@ -98,7 +100,7 @@ export const register: Register = on => {
   on('command.run', { command: BOARD }, async $ => {
     await $.ui.open({ id: BOARD, title: 'Sky town' })
     const now = await $.clock.now()
-    if (feed === undefined || now - feed.tried >= FRESH_MS) {
+    if (isDue(feed, now)) {
       feed = await refresh($, now)
       $.ui.invalidate('ui.render')
     }
@@ -115,9 +117,17 @@ export const register: Register = on => {
     const shower = showerOn(now)
     const canSee = shower ? views.filter(v => v.dark > 0.6 && seen(shower, now, v.place.lat, v.place.lon).alt > 10).map(v => v.place.name) : []
     const hasWeather = views.some(v => v.weather !== undefined)
+    let picture = null
+    // VS Code draws no backdrop, so there this is where the town shows.
+    if (e.surface !== 'terminal') {
+      const { Svg } = $.ui.resolve(e)
+      draw(moment(now))
+      picture = <Svg source={svg} alt={alt} />
+    }
 
     return (
       <Box flexDirection="column" gap={1}>
+        {picture}
         <Text>{best ? 'The camera is at ' + best.place.name + ', the best sky in town.' : 'The camera is packed away: no place has a good dark sky.'}</Text>
         {views.map(v => (
           <Box flexDirection="column">
