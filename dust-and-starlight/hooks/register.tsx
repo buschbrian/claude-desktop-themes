@@ -5,7 +5,7 @@ import type { Feed } from './feed'
 import { isDue, refresh } from './feed'
 import { LOOK, PLUGIN, problems, SCENE_NAME } from './look'
 import type { Moment, View } from './scene'
-import { bestOf, buildScene, describe, fahrenheit, viewsOf, words } from './scene'
+import { bestOf, buildScene, describe, fahrenheit, freshKp, viewsOf, words } from './scene'
 
 const BOARD = 'sky-town'
 // The sun moves five degrees in this long. Each redraw restarts the scene's slow motion, so it is kept rare.
@@ -114,6 +114,7 @@ export const register: Register = on => {
     const now = await $.clock.now()
     const views = viewsOf({ now, feed })
     const best = bestOf(views)
+    const kp = freshKp(feed, now)
     const shower = showerOn(now)
     const canSee = shower ? views.filter(v => v.dark > 0.6 && seen(shower, now, v.place.lat, v.place.lon).alt > 10).map(v => v.place.name) : []
     const hasWeather = views.some(v => v.weather !== undefined)
@@ -143,7 +144,7 @@ export const register: Register = on => {
         {shower && <Text>{shower.name + ' active' + (canSee.length ? '; radiant up in the dark at ' + canSee.join(', ') : '; radiant not up in the dark anywhere in town')}</Text>}
         {hasWeather && feed && (
           <Text dimColor>
-            {(feed.kp === undefined ? '' : 'Kp ' + feed.kp.toFixed(1) + ' · ') + 'read ' + Math.max(0, Math.round((now - feed.at) / 60_000)) + ' min ago · weather by Open-Meteo.com, Kp by NOAA SWPC'}
+            {(kp === undefined ? '' : 'Kp ' + kp.toFixed(1) + ' · ') + 'read ' + Math.max(0, Math.round((now - feed.at) / 60_000)) + ' min ago · weather by Open-Meteo.com, Kp by NOAA SWPC'}
           </Text>
         )}
       </Box>

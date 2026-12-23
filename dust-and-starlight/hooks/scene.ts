@@ -106,6 +106,9 @@ export const viewOf = (place: Place, now: number, weather: Weather | undefined):
 }
 export const freshWeather = (feed: Feed | undefined, now: number): readonly Weather[] =>
   feed !== undefined && Math.abs(now - feed.at) < STALE_MS && feed.weather.length === PLACES.length ? feed.weather : []
+/** Kp, while it is new enough to say anything about the sky. */
+export const freshKp = (feed: Feed | undefined, now: number): number | undefined =>
+  freshWeather(feed, now).length && now - (feed?.kpAt ?? 0) < KP_STALE_MS ? feed?.kp : undefined
 export const viewsOf = ({ now, feed }: Moment): View[] => {
   const weather = freshWeather(feed, now)
   return PLACES.map((place, i) => viewOf(place, now, weather[i]))
@@ -321,7 +324,7 @@ export const buildScene = (moment: Moment): string => {
   const views = all.map((_, i) => all[(((i + shift) % all.length) + all.length) % all.length]!)
   const month = new Date(now).getUTCMonth()
   const isWinter = month > 9 || month < 5
-  const kp = freshWeather(feed, now).length && now - (feed?.kpAt ?? 0) < KP_STALE_MS ? feed?.kp : undefined
+  const kp = freshKp(feed, now)
   const spots = lightOver(views)
   const nightAt = (x: number) => { const s = spots[clamp(Math.round((x + WIDE) / 40), 0, spots.length - 1)]!; return ease((2.7 - s.phase) / 1.5) }
   // While the town slides, the plot that is leaving is drawn again past the other end, so no gap opens there.

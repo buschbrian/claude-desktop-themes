@@ -28,5 +28,7 @@ export function tall({ svg, air: { across } }: Scene): string {
   return svg
     .replace(/viewBox="[^"]*" preserveAspectRatio="[^"]*"/, `viewBox="0 ${-MORE} 3200 ${1800 + MORE}" preserveAspectRatio="xMidYMax slice"`)
     .replace('</style>', `@media (max-aspect-ratio:3/5){svg>g{transform:translate(${aside}px,0)}}</style>`)
-    .replace('</defs><g stroke-linecap="round" stroke-linejoin="round">', `$&${sky(first('g1'))}<g class="n">${sky(first('nt'))}<path d="${STARS}" stroke="#d3e0ff" stroke-width="3"/></g>`)
+    // Each goes over the top edge of the sky it carries on, or the edge would show as a line.
+    .replace('<rect x="0" y="-200" width="3200" height="2000" fill="url(#g1)"/>', `$&${sky(first('g1'))}`)
+    .replace('<rect y="-200" width="3200" height="2000" fill="url(#nt)"/>', `$&${sky(first('nt'))}<path d="${STARS}" stroke="#d3e0ff" stroke-width="3"/>`)
 }

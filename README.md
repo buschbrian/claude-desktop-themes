@@ -27,7 +27,7 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ![The paintings behind code in VS Code](pictures/vscode-background.jpg)
 
-**Phone.** In the Code tab of the Claude app, both looks can hang behind the chat, holding still. Neither has been tried on a phone yet. [How to set it up](quiet-west/README.md#on-a-phone)
+**Phone.** In the Code tab of the Claude app, both looks can hang behind the chat. Neither has been tried on a phone yet. [How to set it up](quiet-west/README.md#on-a-phone)
 
 **Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal, iTerm and Ghostty. [More about them](mac/README.md)
 

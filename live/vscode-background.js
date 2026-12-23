@@ -9,7 +9,7 @@
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 const FRAGMENT = `precision highp float;
 uniform sampler2D scene, guide; uniform vec2 all, from; uniform float time, shown, night;
-uniform float water, mist, haze, drift; uniform vec2 moon;
+uniform float water, mist, haze, drift, plays; uniform vec2 moon;
 const vec2 UNIT = vec2(1. / 1600., -1. / 900.);   // one step in the picture, as the texture measures it
 void main() {
   // Where this pixel falls in the 1600 by 900 picture, which fills the window and is cropped.
@@ -56,8 +56,8 @@ void main() {
     float around = max(texture2D(scene, uv + vec2(2.5, -5.5) * UNIT).g, texture2D(scene, uv - vec2(2.5, -5.5) * UNIT).g);
     c *= 1. - .45 * smoothstep(.12, .3, c.g - around) * (.5 + .5 * sin(time * floor(500. + own * 900.) / 1000. + own * 60.));
   }
-  if (night > .5 && sky > .5 && y < 520.) {
-    // A star falls about once a minute, each on its own path, and is gone in a second.
+  if (plays * night > .5 && sky > .5 && y < 520. && distance(vec2(x, y), moon) > 18.) {
+    // A star falls about once a minute, each on its own path, and is gone in a second. A picture that holds still has none.
     float t = time * 120. / 6283.1853 + .5, gone = fract(t) * 52., own = fract(sin(floor(t) * 12.9898 + 4.1) * 437.585);
     if (gone < 1.) {
       vec2 way = normalize(vec2(own < .5 ? -1. : 1., .3 + .3 * fract(own * 7.3))), e = vec2(x, y) - vec2(300. + 1000. * fract(own * 31.7), 50. + 150. * fract(own * 17.9)) - way * gone * 260.;
@@ -115,7 +115,7 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
       gl.shaderSource(part, text); gl.compileShader(part); gl.attachShader(program, part)
     }
     gl.bindAttribLocation(program, 0, 'a'); gl.linkProgram(program); gl.useProgram(program)
-    at = Object.fromEntries(['all', 'from', 'time', 'shown', 'night', 'guide', 'moon', ...VALUES].map(n => [n, gl.getUniformLocation(program, n)]))
+    at = Object.fromEntries(['all', 'from', 'time', 'shown', 'night', 'guide', 'moon', 'plays', ...VALUES].map(n => [n, gl.getUniformLocation(program, n)]))
     gl.uniform1i(at.guide, 1)
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -191,7 +191,7 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
     if (!w || !h) return
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h) }
     if (fade >= 1 && before) { drop(before); before = undefined }
-    gl.uniform1f(at.time, clock)
+    gl.uniform1f(at.time, clock); gl.uniform1f(at.plays, moving() ? 1 : 0)
     for (const one of before ? [before, now] : [now]) {
       const top = one === now && before
       top ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND)
@@ -211,7 +211,7 @@ function play(canvas, scenes, { fps = 30, sharp = 2 } = {}) {
     clock = (clock + step) % ROUND; fade = Math.min(1, fade + step / FADE); draw()
   }
   // Only runs while there is someone to see it. A fade that is cut short ends at once.
-  function pace() { cancelAnimationFrame(frame); if (moving()) { last = performance.now(); frame = requestAnimationFrame(tick) } else if (fade < 1) { fade = 1; draw() } }
+  function pace() { cancelAnimationFrame(frame); if (moving()) { last = performance.now(); frame = requestAnimationFrame(tick) } else { fade = 1; draw() } }
   function resized() {
     const { w, h } = measure()
     draw(); clearTimeout(later)
