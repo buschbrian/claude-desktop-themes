@@ -1,4 +1,4 @@
-"""Write the VS Code, Terminal and iTerm themes from palettes.py, and check that every one can be read.
+"""Write the VS Code, Terminal, iTerm and Ghostty themes from palettes.py, and check that every one can be read.
 
     python colors/build.py
 """
@@ -80,8 +80,9 @@ def check(c):
     return low
 
 def nscolor(h):
-    U = plistlib.UID
-    return plistlib.dumps({'$version': 100000, '$archiver': 'NSKeyedArchiver', '$top': {'root': U(1)}, '$objects': ['$null', {'$class': U(2), 'NSColorSpace': 1, 'NSRGB': ' '.join(f'{v:.6f}' for v in rgb(h)).encode() + b'\0'}, {'$classname': 'NSColor', '$classes': ['NSColor', 'NSObject']}]}, fmt=plistlib.FMT_BINARY)
+    """A color as macOS archives it. Without the named space (7 is sRGB) it is read as Generic RGB, which looks washed out."""
+    U = plistlib.UID; kind = lambda n: {'$classname': n, '$classes': [n, 'NSObject']}; c = ' '.join(f'{v:.6f}' for v in rgb(h)).encode()
+    return plistlib.dumps({'$version': 100000, '$archiver': 'NSKeyedArchiver', '$top': {'root': U(1)}, '$objects': ['$null', {'$class': U(2), 'NSColorSpace': 1, 'NSRGB': c + b'\0', 'NSComponents': c + b' 1', 'NSCustomColorSpace': U(3)}, kind('NSColor'), {'$class': U(4), 'NSID': 7}, kind('NSColorSpace')]}, fmt=plistlib.FMT_BINARY)
 def terminal(c):
     d = {'name': c['name'], 'type': 'Window Settings', 'ProfileCurrentVersion': 2.07, 'BackgroundColor': nscolor(c['bg']), 'TextColor': nscolor(c['fg']), 'TextBoldColor': nscolor(c['fg']), 'CursorColor': nscolor(c['accent']), 'SelectionColor': nscolor(c['select'])}
     for i, n in enumerate(ANSI): d[f'ANSI{n}Color'] = nscolor(c['ansi'][i]); d[f'ANSIBright{n}Color'] = nscolor(c['ansi'][i + 8])
@@ -91,6 +92,9 @@ def iterm(c):
     d = {f'Ansi {i} Color': q(h) for i, h in enumerate(c['ansi'])}
     d.update({'Background Color': q(c['bg']), 'Foreground Color': q(c['fg']), 'Bold Color': q(c['fg']), 'Cursor Color': q(c['accent']), 'Cursor Text Color': q(c['bg']), 'Selection Color': q(c['select']), 'Selected Text Color': q(c['fg']), 'Link Color': q(c['accent'])})
     return plistlib.dumps(d)
+def ghostty(c):
+    rows = [f'palette = {i}={h}' for i, h in enumerate(c['ansi'])] + [f'{k} = {c[v]}' for k, v in (('background', 'bg'), ('foreground', 'fg'), ('cursor-color', 'accent'), ('cursor-text', 'bg'), ('selection-background', 'select'), ('selection-foreground', 'fg'))]
+    return '\n'.join(rows) + '\n'
 
 def pack(folder, out):
     """A .vsix is a zip with two lists in front."""
@@ -106,12 +110,13 @@ def pack(folder, out):
 
 def main():
     vs = ROOT / 'vscode'; (vs / 'themes').mkdir(parents=True, exist_ok=True); themes = []
-    for d in ('terminal', 'iterm'): (ROOT / 'mac' / d).mkdir(parents=True, exist_ok=True)
+    for d in ('terminal', 'iterm', 'ghostty'): (ROOT / 'mac' / d).mkdir(parents=True, exist_ok=True)
     for i, c in ALL:
         print(f"{c['name']:36} lowest contrast {check(c):.2f}")
         (vs / 'themes' / f'{i}-color-theme.json').write_text(json.dumps(vscode(c), indent=2, ensure_ascii=False) + '\n', encoding='utf8', newline='\n')
         themes.append({'label': c['name'], 'uiTheme': 'vs-dark' if c['dark'] else 'vs', 'path': f'./themes/{i}-color-theme.json'})
         (ROOT / 'mac/terminal' / f"{c['name'].replace(':', '')}.terminal").write_bytes(terminal(c)); (ROOT / 'mac/iterm' / f"{c['name'].replace(':', '')}.itermcolors").write_bytes(iterm(c))
+        (ROOT / 'mac/ghostty' / c['name'].replace(':', '')).write_text(ghostty(c), encoding='utf8', newline='\n')
     p = {'name': 'quiet-west-themes', 'displayName': 'Quiet West & Dust & Starlight', 'description': 'Light and dark color themes from seven places in the American West, and one from a town of dark skies.', 'version': '0.1.0', 'publisher': 'buschbrian', 'license': 'MIT', 'repository': {'type': 'git', 'url': 'https://github.com/buschbrian/claude-desktop-themes.git'}, 'engines': {'vscode': '^1.80.0'}, 'categories': ['Themes'], 'keywords': ['theme', 'light', 'dark', 'landscape'], 'contributes': {'themes': themes}}
     (vs / 'package.json').write_text(json.dumps(p, indent=2, ensure_ascii=False) + '\n', encoding='utf8', newline='\n')
     (vs / 'LICENSE').write_bytes((ROOT / 'LICENSE').read_bytes())
