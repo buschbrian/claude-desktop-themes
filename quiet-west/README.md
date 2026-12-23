@@ -1,6 +1,6 @@
 # Quiet West
 
-A look for Claude Code in the Claude desktop app: seven places in the American West, painted in code behind the chat. In light mode it is a misty morning. In dark mode it is the same place by moonlight. A new painting hangs each day.
+A look for Claude Code in the Claude desktop app: seven places in the American West, painted in code behind the chat. In light mode it is a misty morning. In dark mode it is the same place by moonlight or under the Milky Way. A new painting hangs each day.
 
 ![Delicate Arch with the La Sal Mountains behind](preview/delicate-arch.svg)
 
@@ -34,7 +34,7 @@ The mist drifts, water moves a little, and a few cottonwood seeds cross some of 
 
 ## How it is made
 
-There are no photographs or generated images. Python scripts in `art/` draw each scene as a vector picture of about 75,000 to 122,000 characters, and one small shader, `hooks/air.ts`, adds the movement.
+There are no photographs or generated images. Python scripts in `art/` draw each scene as a vector picture of about 83,000 to 126,000 characters, and one small shader, `hooks/air.ts`, adds the movement.
 
 The Tetons, the Watchman, Rainier, Wheeler Peak, the La Sals and the buttes of Monument Valley start from USGS elevation data, seen from a real spot on the ground. They are paintings, not survey views: heights are stretched in most of them, some ridgelines are roughened, and mist covers what was awkward. The arch is shaped by hand. The Golden Gate Bridge follows its published dimensions, with invented hills. Trees, barns, people and animals are made up.
 
@@ -44,6 +44,8 @@ Run these from the `quiet-west` folder. To repaint the scenes you need Python wi
 python art/build.py
 python art/build.py zion
 ```
+
+`python art/wallpapers.py <folder>` draws them again with more detail than the app allows, for desktop pictures.
 
 To watch the movement in a browser, with a recent Node:
 

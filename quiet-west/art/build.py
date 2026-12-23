@@ -19,7 +19,8 @@ def main():
         if want and f.__name__.replace('_', '-') not in want: continue
         s = f(); svg = s.svg(**getattr(s, 'sky_at_night', {})); n = written_out(svg)
         if '-v' in sys.argv: print(*sorted(((len(x), x[:12] + x[-60:]) for x in s.back + s.land + s.front + s.defs), reverse=True)[:9], svg.count('<use'), sum(len(x) for x in s.defs), sep='\n')
-        if n > LIMIT - 6000: print(f'{s.name} is {n} characters, too long to draw')
+        if n > LIMIT - 4000: sys.exit(f'{s.name} is {n} characters, too long for the app to draw')
+        if re.search(r'<image|data:|url\((?!#)', svg): sys.exit(f'{s.name} holds something the app refuses')
         assert "'" not in svg and '`' not in svg and '\\' not in svg
         (OUT / 'preview').mkdir(exist_ok=True); (OUT / 'preview' / f'{s.name}.svg').write_text(svg, encoding='utf8')
         d = OUT / 'hooks' / 'scenes'; d.mkdir(parents=True, exist_ok=True)

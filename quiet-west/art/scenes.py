@@ -2,7 +2,7 @@
 import math
 import cv2
 import numpy as np
-from brush import Scene, W, H, noise, crags, carry, jag, view, hexmix
+from brush import Scene, W, H, noise, crags, ribs, downhill, carry, jag, view, hexmix, spline
 import figures as F
 
 INK = ('#3a3a38', '#77756a')
@@ -18,17 +18,19 @@ def norm(t, on, lo=3, hi=97):
 def tetons():
     s = Scene('tetons', 'Tetons, Mormon Row', 'Morning mist under the Teton Range, with an old barn, horses and a canoe on still water', 11)
     r = s.rng
-    s.layer('back').sky((0, '#8fb0d0'), (.35, '#abc5dc'), (.62, '#cfdfea'), (.8, '#e6eef1'))
+    s.layer('back').sky((0, '#86a6cb'), (.3, '#a9c0dc'), (.5, '#d9d3df'), (.64, '#f3d9d2'), (.8, '#f6e6df'))
+    s.cloud(40, 400, '#fff1ec', 21, .85, .5)
     on, lit, dist, z = view('tetons')
-    s.layer('land')
+    s.layer('far')
     rough = noise(r, 60, 34, 4) * .12 + crags(r, on, .5, 170, 5) * .34
     snow = np.clip((z - 2900) / 900, 0, 1)
     far = on & (dist > 7000)
     t = norm(lit + rough, far) * .74 + snow * .3 - .06
     far, t = jag(r, far, t, 7)
-    s.rock(far, t, ramp('#6f8fae', '#8fa9c0', '#b9cbd8', '#e3e8e6', '#f8f5ec', n=5), least=34, eps=1.05, soft=.8)
-    s.veil(505, 700, '#e3ecf0', 0, .96, (.45, .3))
-    s.mist([(300, 640, 460, 42, .9), (900, 610, 420, 30, .8), (1420, 640, 380, 46, .9), (1120, 560, 260, 16, .55), (620, 575, 220, 13, .5)], '#f1f5f5')
+    s.rock(far, t, ramp('#6a87ab', '#8ba3c0', '#bccbdc', '#f0dcd6', '#fdeee4', n=5), least=54, eps=1.2, soft=1.1)
+    s.veil(505, 700, '#ecebf0', 0, .94, (.45, .3))
+    s.mist([(300, 640, 460, 42, .9), (900, 610, 420, 30, .8), (1420, 640, 380, 46, .9), (1130, 622, 230, 34, .55), (600, 634, 210, 36, .5)], '#f8f4f4')
+    s.layer('land')
     # A far line of cottonwoods, half lost.
     for base, col, n, hh in ((694, ('#9fb7bd', '#b3c8ca', '#cbd9d6'), 26, 30), (706, ('#6f8f8a', '#93ab98', '#c3cfae'), 17, 44)):
         c = np.stack([r.uniform(-20, W + 20, n), np.full(n, base)], 1); tips = []
@@ -49,7 +51,7 @@ def tetons():
         s.leaves(tips, ('#66867a', '#9db08a', '#e2dfb4'), 26, 13, (2.2, 1.9, 1.6))
     fence(s, 760, 1130, 722)
     s.shape(905, 726, .92, F.horse('#6b4630', '#3a261c', True)); s.shape(978, 724, .86, F.horse('#e6ddcd', '#b9ab97'), -1); s.shape(1034, 727, .92, F.horse('#8a5533', '#40291d'))
-    s.water(733, '#d5e3ec', '#a9c3d8')
+    s.water(733, '#e6e3ea', '#9fbad4', open='M0 1466H3200V1800H830L640 1690H0z')
     s.layer('front')
     s.ripples(46, '#f5fafb', 742, 880, 1, .6); s.ripples(20, '#7f9fb8', 760, 890, 1, .35)
     s.shape(640, 792, 1.15, F.canoe('#b8402c')); s.ripples(5, '#f5fafb', 793, 797, 1, .5)
@@ -62,15 +64,17 @@ def tetons():
     s.grass(np.stack([r.uniform(0, 390, 90), 846 + r.uniform(0, 50, 90)], 1), '#dcd79f', 1, 24, 4); s.grass(np.stack([r.uniform(0, 390, 60), 850 + r.uniform(0, 50, 60)], 1), '#3f5a50', 1, 22, 4)
     s.birds(1010, 300, 7, '#54687c')
     s.seal(1536, 838, 'M6 33L15 17L20 25L26 12L33 33')
-    s.glow([(1264, 700, 30), (1263, 655, 14)])
+    q = lambda *a: [(1262 + x * 1.25, 712 + y * 1.25) for x, y in a]
+    s.lamp([q((-7, 0), (-7, -22), (9, -22), (9, 0)), q((-4, -40), (-4, -51), (5, -51), (5, -40))], 34)
+    s.sky_at_night = {'moon': (520, 150), 'sky': ('#0b1734', '#1d3462', '#4b659a')}
     return s
 
 def barn(s, x, y, k):
     """A gambrel barn with a lean-to each side."""
     P = lambda *q: [(x + a * k, y + b * k) for a, b in q]
-    s.fill([P((-62, 0), (-62, -20), (-26, -36), (-26, 0))], '#6b5140'); s.fill([P((26, 0), (26, -36), (62, -20), (62, 0))], '#8d6b50')
+    s.fill([P((-62, 0), (-62, -20), (-26, -36), (-26, 0))], '#94714f'); s.fill([P((26, 0), (26, -36), (62, -20), (62, 0))], '#634a3b')
     s.fill([P((-27, 0), (-27, -40), (-17, -60), (0, -72), (17, -60), (27, -40), (27, 0))], '#9d7857')
-    s.fill([P((-27, 0), (-27, -40), (-17, -60), (0, -72), (-8, -50), (-12, 0))], '#7f5f47')
+    s.fill([P((27, 0), (27, -40), (17, -60), (0, -72), (10, -50), (15, 0))], '#7f5f47')
     s.fill([P((-7, 0), (-7, -22), (9, -22), (9, 0))], '#3f322b'); s.fill([P((-4, -40), (-4, -51), (5, -51), (5, -40))], '#3f322b')
     s.stroke([P((a, -1), (a, -38 - (1 - abs(a) / 27) * 26)) for a in range(-23, 26, 4)], '#5f4636', .6, .7)
     s.stroke([P((a, -1), (a, -34 + (abs(a) - 26) * .42)) for a in list(range(-58, -28, 5)) + list(range(30, 62, 5))], '#4e3b30', .6, .7)
@@ -87,10 +91,9 @@ def fence(s, x0, x1, y):
 def monument_valley():
     s = Scene('monument-valley', 'Monument Valley', 'The Mittens and Merrick Butte standing out of morning fog, with a rider on the rim', 23)
     r = s.rng
-    s.layer('back').sky((0, '#93b0cc'), (.4, '#b4cadc'), (.68, '#dde4e6'), (.86, '#f1ebe2'))
+    s.layer('back').sky((0, '#7fa3c8'), (.34, '#b3c6d6'), (.56, '#ecd9c2'), (.7, '#f7d9b4'), (.86, '#f8e6d0')); s.glow(760, 700, 760, 330, '#ffdda2', .75); s.cloud(60, 470, '#fff3e2', 5, .9, .47)
     on, lit, dist, z = view('monument-valley')
     s.layer('land')
-    up = np.minimum(np.arange(H), 705)    # nothing below the desert floor
     far = on & (dist > 900)
     strata = np.interp(z, np.linspace(1480, 1900, 90), r.uniform(-1, 1, 90))
     streak = noise(r, 150, 7, 3)
@@ -100,8 +103,8 @@ def monument_valley():
     # Desert varnish: thin dark runs down the walls.
     yy, xx = np.nonzero(far & (z > 1740) & (dist < 6500)); k = r.choice(len(yy), 420)
     s.stroke([[(x, y), (x + r.normal(0, .6), y + r.uniform(8, 34))] for x, y in zip(xx[k], yy[k]) if far[min(y + 36, H - 1), x] and z[min(y + 36, H - 1), x] > 1690], '#6b4d55', .9, .4)
-    s.veil(610, 800, '#f0eae3', 0, 1, (.42, .55))
-    s.mist([(520, 742, 460, 46, .95), (1010, 735, 380, 34, .9), (1430, 748, 420, 44, .95), (250, 720, 330, 26, .75), (700, 655, 260, 13, .6), (1240, 668, 260, 13, .55), (1480, 640, 200, 11, .45)], '#f6f3ee')
+    s.veil(625, 800, '#f0e4d8', 0, .84, (.5, .42))
+    s.mist([(600, 748, 300, 44, .85), (980, 742, 260, 38, .8), (1330, 756, 300, 40, .85), (330, 730, 240, 40, .6), (1520, 732, 160, 36, .55)], '#f6f3ee')
     s.birds(1130, 330, 6, '#6b6470')
     s.layer('front')
     # The rim.
@@ -119,15 +122,16 @@ def monument_valley():
     s.leaves(np.array([(q, np.interp(q, x, top) + 1) for q in (300, 322, 415, 560, 905, 930, 1115, 1190, 1480, 1510, 1575)]), ('#5c7a78', '#93aa98', '#d0d6b6'), 34, 9, (2.4, 2, 1.7), .6)
     s.grass(g(110, 0, W), '#ecd3a2', .9, 13, 4); s.grass(g(60, 0, W), '#6d5a4a', .8, 11, 3)
     s.seal(1536, 838, 'M6 33V17H11V9H16V17H20V33M26 33V21H33V33')
-    s.sky_at_night = {'moon': (930, 170)}
+    s.sky_at_night = {'moon': (770, 210), 'phase': .22, 'stars': 260, 'sky': ('#0c1229', '#262a55', '#6a5f86'), 'fog': '#857f90', 'warm': .8, 'dim': .8}
     return s
 
 def arch_mask():
-    """Delicate Arch from the bowl's edge: the stout leg, the pinched one, and the cap."""
-    outer = [(1000, 800), (1006, 740), (996, 690), (1010, 640), (1002, 590), (1016, 540), (1034, 488), (1062, 446), (1098, 420), (1142, 408), (1190, 410), (1226, 424), (1252, 450), (1268, 486), (1272, 520), (1262, 552), (1270, 584), (1262, 618), (1250, 640), (1258, 672), (1276, 706), (1288, 750), (1296, 800)]
-    inner = [(1208, 800), (1206, 756), (1212, 712), (1220, 676), (1222, 640), (1214, 600), (1206, 560), (1190, 522), (1168, 500), (1142, 494), (1116, 506), (1098, 534), (1088, 574), (1084, 620), (1090, 668), (1086, 716), (1096, 760), (1102, 800)]
+    """Delicate Arch from the bowl's edge: the pinched leg, the stout one, and the flat cap."""
+    k = lambda q: spline([(1150 + (x - 608) * .98, 392 + (y - 73) * 1.03) for x, y in q], 4).astype('i4')
+    outer = k([(388, 440), (392, 405), (389, 360), (397, 306), (409, 286), (403, 250), (411, 195), (431, 140), (457, 107), (461, 90), (498, 76), (558, 73), (618, 81), (652, 93), (656, 121), (668, 152), (692, 196), (735, 221), (764, 275), (789, 330), (814, 388), (828, 450)])
+    inner = k([(616, 450), (621, 395), (634, 334), (631, 282), (612, 238), (585, 206), (553, 184), (526, 184), (501, 209), (489, 247), (470, 276), (457, 292), (474, 320), (487, 360), (487, 440)])
     m = np.zeros((H, W), 'u1'); cv2.fillPoly(m, [np.array(outer), ], 255); cv2.fillPoly(m, [np.array(inner)], 0)
-    return cv2.GaussianBlur(m, (0, 0), 5) > 127
+    return cv2.GaussianBlur(m, (0, 0), 2.2) > 127
 
 def carve(r, on, light=(-.62, -.5, .6), rnd=34, k=1.):
     """Light a flat cut-out as if it were rounded stone."""
@@ -138,7 +142,7 @@ def carve(r, on, light=(-.62, -.5, .6), rnd=34, k=1.):
 def delicate_arch():
     s = Scene('delicate-arch', 'Delicate Arch', 'Delicate Arch above the slickrock with the La Sal Mountains in haze behind it', 31)
     r = s.rng
-    s.layer('back').sky((0, '#8eb0d0'), (.4, '#aec8dd'), (.66, '#d6e3ea'), (.84, '#efece4'))
+    s.layer('back').sky((0, '#6f9cc9'), (.36, '#9fc0dc'), (.6, '#d6e2e6'), (.78, '#f6ead8')); s.cloud(70, 440, '#ffffff', 33, .95, .5)
     on, lit, dist, z = view('la-sals')
     s.layer('land')
     far = on & (dist > 24000); up = 70
@@ -146,7 +150,7 @@ def delicate_arch():
     f2 = sh(far); f2[:up] = False; t = norm(sh(lit), f2) * .6 + np.clip((sh(z) - 2700) / 900, 0, 1) * .42 + crags(r, f2, .5) * .16
     f2, t = jag(r, f2, t, 3)
     f2, t = carry(r, f2, t)
-    s.rock(f2, t, ramp('#8199b5', '#a0b5c9', '#c6d3dc', '#eceeea', '#faf7ef', n=6), least=26, eps=.95, soft=.7)
+    s.rock(f2, t, ramp('#8199b5', '#a0b5c9', '#c6d3dc', '#eceeea', '#faf7ef', n=6), least=52, eps=1.1, soft=1.2)
     s.veil(500, 690, '#e9ebe8', 0, .97, (.5, .5))
     s.mist([(500, 640, 520, 30, .9), (1330, 640, 380, 28, .9), (900, 590, 300, 14, .55), (260, 575, 260, 13, .5)], '#f5f4f0')
     # Fins and domes between, half dissolved.
@@ -160,19 +164,28 @@ def delicate_arch():
     c = 800 - 46 * np.exp(-((xx - 1150) / 330.) ** 2) - 24 * np.exp(-((xx - 60) / 240.) ** 2) + 26 * np.exp(-((xx - 620) / 260.) ** 2) + noise(r, 14, 2, 4)[400] * 4
     bowl = yy > c
     dep = yy - c; w = dep + noise(r, 7, 4, 4) * 26 + 16 * np.sin(xx / 210.)
-    t2 = .78 + .2 * np.interp(w % 400, np.linspace(0, 400, 56), r.uniform(-1, 1, 56)) + noise(r, 26, 40, 4) * .16 - np.clip(dep / 210, 0, .5)
+    t2 = .8 + .17 * np.interp(w % 400, np.linspace(0, 400, 56), r.uniform(-1, 1, 56)) + noise(r, 7, 90, 4) * .17 - np.clip(dep / 210, 0, .5)
     s.rock(bowl, t2, ramp('#8f5c50', '#b87a63', '#d69c7c', '#ecc3a0', '#f7dfc4', n=6), least=40, eps=1)
     # The arch.
     A = arch_mask() & (yy < c + 8)[...]
-    band = cv2.GaussianBlur(np.interp(yy + noise(r, 5, 3, 3) * 14 + xx * .03, np.linspace(380, 820, 60), r.uniform(-1, 1, 60)).astype('f4'), (0, 0), 1)
-    ta = norm(carve(r, A, k=.35), A) * .74 + .15 + band * .26 + noise(r, 22, 110, 3) * .16
+    band = cv2.GaussianBlur(np.interp(yy + noise(r, 5, 3, 3) * 14 + xx * .03, np.linspace(380, 820, 46), r.uniform(-1, 1, 46)).astype('f4'), (0, 0), 1.6)
+    ta = norm(carve(r, A, k=.5, rnd=46), A) * .84 + .1 + band * .15 + noise(r, 14, 90, 3) * .07
+    # The underside of the span is in its own shade.
+    hole = ~A & (xx > 1000) & (xx < 1180) & (yy > 500) & (yy < 800); below = np.logical_or.accumulate(hole, 0)
+    over = np.where(A & ~below, cv2.distanceTransform((~hole).astype('u1'), cv2.DIST_L2, 5), 999); ta -= .42 * np.exp(-(over / 20.) ** 2)
     s.rock(A, ta, ramp('#7c4a44', '#a96352', '#cf8763', '#ecb68b', '#f8dcb9', n=7), least=9, eps=.6, soft=.7)
-    q = np.array([(1020, 566), (1052, 562), (1080, 568)]); s.stroke([q, q + [2, 40], [(1226, 640), (1240, 643), (1252, 640)], [(1012, 690), (1050, 694), (1086, 690)]], '#6b3f3d', 1.3, .7)
+    k = lambda *q: spline([(1150 + (x - 608) * .98, 392 + (y - 73) * 1.03) for x, y in q])
+    s.stroke([q[a:b] for q in [k((461, 92), (510, 90), (570, 93), (630, 104), (654, 118)), k((398, 293), (425, 291), (458, 293)), k((642, 262), (690, 250), (744, 238)), k((634, 330), (700, 318), (782, 316)), k((622, 392), (700, 384), (810, 384)), k((392, 402), (440, 408), (486, 406))] for a, b in ((0, len(q) * 3 // 8), (len(q) // 2, len(q) * 4 // 5))], '#6b3f3d', 1.1, .42)
+    # Its shadow, thrown across the bowl.
+    s.fill([spline([(1290, 792), (1420, 800), (1560, 826), (1640, 850), (1640, 884), (1540, 862), (1400, 828), (1330, 812)])], '#8f5c50', .35, ' class="d"')
+    r2 = s.r2
     # Rain left in the rock.
     for px, py, a, b in ((800, 846, 118, 11), (560, 872, 150, 12), (1010, 880, 84, 7)):
-        th = np.linspace(0, 2 * np.pi, 40); e = 1 + .1 * np.sin(3 * th + px); s.fill([np.stack([px + a * e * np.cos(th), py + b * np.sin(th) - 1.5], 1)], '#8f5c50'); s.fill([np.stack([px + a * e * np.cos(th), py + b * np.sin(th)], 1)], '#c4d9e7'); s.fill([np.stack([px + a * .7 * np.cos(th) - a * .12, py + b * .45 * np.sin(th) + 2], 1)], '#e6eff3')
+        th = np.linspace(0, 2 * np.pi, 44); e = 1 + .16 * np.sin(2 * th + px) + .1 * np.sin(3 * th + py) + .06 * np.sin(5 * th + a); P = lambda k, dy: np.stack([px + a * k * e * np.cos(th), py + dy + b * k * e * np.sin(th)], 1)
+        s.fill([P(1.05, .6)], '#a86f5c'); s.fill([P(1, 0)], '#a9c8df'); s.fill([P(.8, 1)], '#d3e4ee')
     s.layer('front')
-    s.shape(1168, 772, .72, F.walker('#b8402c')); s.shape(1148, 773, .68, F.walker('#e9dcc3', '#54483a', '#8396a8', stick=False), -1)
+    s.boulders([(x, 772 + r2.uniform(-3, 9), r2.uniform(5, 13)) for x in np.r_[np.linspace(936, 1040, 11), np.linspace(1156, 1366, 17)]], ('#8f5c50', '#c98a68', '#f0c79f'))
+    s.shape(1088, 776, .72, F.walker('#b8402c')); s.shape(1068, 777, .68, F.walker('#e9dcc3', '#54483a', '#8396a8', stick=False), -1)
     # Pinyon at the bowl's edge.
     tips = s.tree(70, 806, 104, 30, -70, 5, 36, .12, .05, .77, wood=('#46403b', '#93877a'), twig='#574e46', first=[(.5, -12, 120, 12)])
     s.leaves(tips, ('#40635a', '#73957a', '#c2cf9f'), 52, 17, (2.6, 2.1, 1.7), .66)
@@ -180,73 +193,95 @@ def delicate_arch():
     s.grass(np.array([(q, np.interp(q, xx, c) + r.uniform(1, 14)) for q in r.uniform(0, W, 90)]), '#f0dcaa', .9, 13, 4)
     s.birds(640, 300, 5, '#5f6f82')
     s.seal(1536, 838, 'M8 35V22C8 6 30 6 30 22V35M15 35V24C15 16 23 16 23 24V35')
-    s.sky_at_night = {'moon': (880, 190), 'stars': 230}
+    s.sky_at_night = {'moon': None, 'stars': 260, 'river': (1010, 260, -52), 'sky': ('#080f24', '#152648', '#3d5480'), 'warm': 1, 'dim': .82}
     return s
 
 def bristlecone():
     s = Scene('bristlecone', 'Bristlecone, Wheeler Peak', 'An ancient bristlecone pine on white limestone below Wheeler Peak, with a family walking past', 47)
     r = s.rng
-    s.layer('back').sky((0, '#94b4d2'), (.45, '#b9d0e0'), (.8, '#e4edee'))
+    s.layer('back').sky((0, '#7f9fcb'), (.4, '#b4c4e0'), (.62, '#dcd9e8'), (.8, '#f0e6e8')); s.cloud(60, 420, '#ffffff', 8, .8, .52)
     on, lit, dist, z = view('wheeler-peak')
     s.layer('land')
     roll = lambda q: np.roll(np.roll(q, 60, 0), 210, 1)
     f = roll(on); f[:60] = False
     l2 = roll(lit); l2[:, :210] = l2[:, 210:211]; f[:, :210] = f[:, 210:211]
-    t = norm(l2, f) * .55 + .16 + crags(r, f, .32, 100, 3) * .34 + noise(r, 30, 14, 3) * .28
+    t = norm(l2, f) * .72 + .12 + ribs(r, f, (1130, 285), 74, 3.4) * .06 + crags(r, f, .32, 100, 3) * .22 + noise(r, 30, 14, 3) * .16
     f, t = jag(r, f, t, 6, 90)
-    s.rock(f, t, ramp('#7a95b2', '#9db3c8', '#c4d2dc', '#e6ebe9', '#f9f6ee', n=5), least=46, eps=1.1, soft=1.1)
+    s.rock(f, t, ramp('#7a95b2', '#9db3c8', '#c4d2dc', '#e6ebe9', '#f9f6ee', n=5), least=110, eps=1.4, soft=1.3)
     s.veil(430, 760, '#e8eff0', 0, .97, (.5, .55))
-    s.mist([(1150, 600, 460, 36, .85), (760, 655, 420, 32, .9), (1460, 680, 360, 36, .95), (1250, 480, 240, 14, .5)], '#f6f8f6')
-    s.firs([(x, 742 + r.normal(0, 5), r.uniform(34, 70)) for x in np.r_[r.uniform(640, 980, 15), r.uniform(1180, W, 24)]], '#8fa9b2', '#a5bcc0', '#c6d5d3')
-    s.mist([(1000, 752, 700, 22, .9)], '#f2f6f5')
+    s.mist([(1120, 640, 300, 44, .7), (760, 668, 300, 42, .8), (1470, 690, 280, 46, .85)], '#f6f8f6')
+    s.firs([(x, 742 + r.normal(0, 5), r.uniform(34, 70)) for x in np.r_[r.uniform(640, 980, 15), r.uniform(1180, W, 24)]], '#8fa9b2', '#a5bcc0', '#c6d5d3', far=True)
+    s.mist([(700, 766, 210, 30, .7), (1060, 760, 190, 34, .75), (1430, 768, 240, 30, .7)], '#f2f6f5')
     yy = np.arange(H)[:, None]; xx = np.arange(W)
     c = 792 - 40 * np.exp(-((xx - 250) / 300.) ** 2) + noise(r, 20, 2, 4)[400] * 5 - 10 * np.exp(-((xx - 1500) / 160.) ** 2)
     lime = yy > c; dep = yy - c
     t3 = .93 - np.clip(dep / 150, 0, .62) + noise(r, 16, 22, 4) * .2
     s.rock(lime, t3, ramp('#8fa3b3', '#b5c3cb', '#d6dcda', '#eeede4', '#faf7ee', n=5), least=120, eps=1.2)
-    p = np.array([(q, np.interp(q, xx, c) + d, 5 + d * .2 * r.uniform(.5, 1.5)) for q, d in zip(r.uniform(0, W, 120), r.uniform(1, 92, 120) ** 1.)])
+    p = np.array([(q, np.interp(q, xx, c) + d, 5 + d * .2 * r.uniform(.5, 1.5)) for q, d in zip(r.uniform(0, W, 120), r.uniform(1, 92, 120) ** 1.)])[:88]
     p = p[np.argsort(p[:, 1])]
-    for k in range(4): s.boulders(p[k * 30:(k + 1) * 30], ('#8398ab', '#b9c6cd', '#f4f1e8'))
+    for k in range(4): s.boulders(p[k * 22:(k + 1) * 22], ('#8398ab', '#b9c6cd', '#f4f1e8'))
     s.layer('front')
     # The old tree: mostly bare, polished wood, one strip of bark still feeding a green side.
-    W1 = ('#6b5647', '#dcc3a3')
-    s.fill([[(196, 806), (238, 786), (286, 742), (300, 700), (352, 690), (392, 726), (420, 770), (476, 800), (430, 803), (380, 796), (330, 804), (270, 798)]], W1[0])
-    tips = s.tree(332, 730, 118, 104, -78, 4, 46, .11, .05, .8, kids=(2, 3), wood=W1, twig='#7d6857', first=[(.35, -164, 190, 46), (.5, -22, 230, 44), (.8, -122, 210, 34)])
-    g = []
-    for k in range(17):
-        u = k / 16; g.append([(212 + u * 236, 800 - 8 * math.sin(u * 3.1)), (276 + u * 122, 756), (300 + u * 70, 716 + r.normal(0, 3)), (306 + u * 58, 672 + r.normal(0, 8))])
-    s.stroke(g[::2], '#e6d0b1', 1.8, .8); s.stroke(g[1::2], '#46382f', 1.5, .7)
-    green = tips[(tips[:, 0] > 430) | (r.random(len(tips)) < .22)]
-    green = np.vstack([green, green + r.normal(0, 13, green.shape)])
-    s.leaves(green, ('#3d6157', '#6d9277', '#bccb98'), 44, 13, (2.4, 2, 1.6), .7)
-    s.dab(green[r.choice(len(green), 34)] + r.normal(0, 7, (34, 2)), '#b8402c', 3.4)
+    T = ('#6a5344', '#a9845f', '#dcbb8e', '#f4e2c4'); D = ('#7d6a5c', '#b59c82', '#e0cdb0', '#f8ecd8')   # living wood, and long dead
+    stem = lambda pts, a, b, t=T, g=5: s.strand(pts, a, b, t, g)
+    q = s.r2
+    for pts, a, b in (([(300, 786), (236, 800), (170, 798), (112, 818)], 46, 5), ([(370, 786), (436, 802), (506, 806), (566, 830)], 46, 5), ([(330, 792), (300, 822), (250, 838)], 40, 5), ([(352, 794), (392, 828), (452, 842)], 36, 5)): stem(pts, a, b, T, 4)
+    # Dead spires at the back, then the great fluted stems, then the one low limb that is still alive.
+    tips = []
+    def snags(c, n, L, w, t=D):
+        for k in range(n):
+            i = int(len(c) * q.uniform(.45, .96)); d = c[min(i + 2, len(c) - 1)] - c[i - 2]; a = math.atan2(d[1], d[0]) + q.choice([-1, 1]) * q.uniform(.5, 1.15); l = L * q.uniform(.5, 1.1)
+            p1 = c[i] + l * .5 * np.array([math.cos(a), math.sin(a)]); a += q.normal(0, .35) - .12 * math.cos(a); stem([c[i], p1, p1 + l * .5 * np.array([math.cos(a), math.sin(a)])], w * q.uniform(.7, 1.1), 1.2, t, 1)
+    def living(c, n, L, w, lo=.35):
+        for k in range(n):
+            i = int(len(c) * (lo + (.98 - lo) * (k + q.random() * .8) / n)); i = min(i, len(c) - 3); d = c[i + 2] - c[i - 2]; a = math.atan2(d[1], d[0]) + (-1) ** k * q.uniform(.45, 1.); l = L * q.uniform(.7, 1.15)
+            p1 = c[i] + l * .5 * np.array([math.cos(a), math.sin(a)]); a = a * .75 - .25 * math.pi / 2; e = p1 + l * .5 * np.array([math.cos(a), math.sin(a)]); b_ = stem([c[i], p1, e], w, 2, T, 1)
+            tips.extend([b_[j] + q.normal(0, 7, 2) for j in range(len(b_) // 3, len(b_), 3)]); tips.extend(e + q.normal(0, 15, (5, 2)))
+        tips.extend(c[-1] + q.normal(0, 14, (6, 2)))
+    m = stem([(300, 760), (252, 690), (222, 610), (226, 520), (198, 440), (204, 366)], 62, 5, D, 4); snags(m, 6, 64, 11)
+    m = stem([(352, 760), (372, 640), (360, 540), (388, 440), (378, 340), (398, 262)], 74, 5, D, 5); snags(m, 7, 70, 12)
+    m = stem([(372, 770), (430, 690), (492, 640), (560, 612), (618, 560), (668, 548)], 58, 7); living(m, 8, 74, 10)
+    m = stem([(392, 720), (440, 610), (452, 520), (500, 450), (506, 380)], 46, 6); living(m, 7, 66, 9)
+    m = stem([(290, 770), (222, 716), (160, 690), (112, 630), (64, 612)], 48, 6); living(m, 6, 60, 9, .45)
+    m = stem([(322, 806), (330, 700), (300, 590), (316, 480), (288, 380), (300, 292), (286, 214)], 104, 5, T, 8); snags(m, 8, 74, 13)
+    m = stem([(362, 806), (384, 720), (352, 620), (372, 520), (350, 430), (362, 356)], 82, 6, T, 6); snags(m, 5, 56, 11)
+    m = stem([(292, 806), (276, 730), (292, 640), (264, 560), (268, 490)], 56, 5, D, 5); snags(m, 3, 48, 9)
+    tips = np.array(tips)
+    s.leaves(tips, ('#35584f', '#648a70', '#b4c592'), 46, 15, (2.4, 2, 1.6), .72, spacing=.85)
+    s.dab(tips[q.choice(len(tips), 22)] + q.normal(0, 6, (22, 2)), '#7d5a3c', 2.4)
     X = 1190; Y = np.interp(X, xx, c) + 8
     s.shape(X, Y, 1.5, F.walker('#8fa07a', '#54483a', '#b8402c')); s.shape(X + 58, Y + 1, 1.4, F.walker('#efe6d6', '#6a7d92', '#7a5a43', stick=False)); s.shape(X + 98, Y + 3, 1.4, F.child()); s.shape(X - 58, Y + 3, 1.2, F.dog())
-    s.grass(np.array([(q, np.interp(q, xx, c) + r.uniform(2, 40)) for q in r.uniform(0, W, 130)]), '#e6dcab', .9, 13, 4); s.grass(np.array([(q, np.interp(q, xx, c) + r.uniform(2, 40)) for q in r.uniform(0, W, 60)]), '#6f8577', .8, 11, 4)
+    # Stones and grass gathered where the roots go in.
+    s.boulders([(x, 812 + q.uniform(-4, 10), q.uniform(8, 19)) for x in np.linspace(246, 420, 15)], ('#8fa3b3', '#d6dcda', '#faf7ee'))
+    s.grass(np.stack([np.linspace(236, 424, 36), 822 + q.uniform(-6, 6, 36)], 1), '#c9c08e', .9, 15, 4)
+    clear = lambda q: q[(q < 236) | (q > 440)]
+    s.grass(np.array([(q, np.interp(q, xx, c) + r.uniform(2, 40)) for q in clear(r.uniform(0, W, 130))]), '#e6dcab', .9, 13, 4); s.grass(np.array([(q, np.interp(q, xx, c) + r.uniform(2, 40)) for q in clear(r.uniform(0, W, 60))]), '#6f8577', .8, 11, 4)
     s.birds(1260, 200, 5, '#5f7488')
     s.seal(1536, 838, 'M19 37V20M19 28L9 18M19 24L30 13M19 20L15 8')
-    s.sky_at_night = {'moon': None, 'stars': 330}
+    s.sky_at_night = {'moon': None, 'stars': 320, 'river': (900, 190, 24), 'sky': ('#070d22', '#142145', '#3c4c7c'), 'warm': .7, 'dim': .78}
     return s
 
 def rainier():
     s = Scene('rainier', 'Rainier, Reflection Lakes', 'Mount Rainier over a still lake, with firs, lupine and paintbrush on the near shore', 59)
     r = s.rng
-    s.layer('back').sky((0, '#8cadd0'), (.4, '#a9c4dd'), (.72, '#dbe6ec'), (.8, '#eaf0f1'))
+    s.layer('back').sky((0, '#6f9bcb'), (.34, '#a3c1df'), (.58, '#dfe2e8'), (.7, '#f8e4d2')); s.glow(260, 560, 620, 260, '#ffe2bd', .7); s.cloud(30, 420, '#ffffff', 14, .85, .51)
     on, lit, dist, z = view('rainier')
-    s.layer('land')
+    s.layer('far')
     f = on & (dist > 3300)
-    ice = np.clip((z - 2000) / 900, 0, 1); steep = noise(r, 90, 50, 4)
-    t = norm(lit, f, 6, 97) * .8 + ice * .34 - .14 + steep * .1
+    ice = np.clip((z - 2000) / 900, 0, 1)
+    t = cv2.GaussianBlur(norm(lit, f, 6, 97).astype('f4'), (0, 0), 3) * .72 + ice * .3 - .06 + ribs(r, f, (1120, 190), 70, 3.) * .05
     f, t = carry(r, f, t)
-    s.rock(f, t, ramp('#6886a6', '#8ba6c0', '#b8cad9', '#e4eaeb', '#fbf9f3', n=6), least=26, eps=.95, soft=1.1)
-    s.veil(500, 690, '#e4edf0', 0, .95, (.45, .45))
-    s.mist([(300, 600, 420, 34, .9), (820, 590, 420, 26, .75), (1390, 600, 360, 34, .85), (1080, 520, 260, 13, .5)], '#f3f7f7')
-    s.firs([(x, 688 + r.normal(0, 3), r.uniform(40, 92)) for x in r.uniform(-20, W + 20, 62)], '#8faab4', '#a3bac0', '#c0d0d0')
+    t = downhill(t, f, (1130, 150), 9, .72)
+    s.rock(f, t, ramp('#5f80a6', '#86a2c1', '#b9cadb', '#eeeae8', '#fff6ea', n=6), least=34, eps=.95, soft=1.3)
+    s.veil(500, 690, '#eceef1', 0, .93, (.45, .4))
+    s.mist([(300, 600, 420, 34, .9), (820, 590, 420, 26, .75), (1390, 600, 360, 34, .85), (1090, 600, 230, 34, .5)], '#f8f7f5')
+    s.layer('land')
+    s.firs([(x, 688 + r.normal(0, 3), r.uniform(40, 92)) for x in r.uniform(-20, W + 20, 62)], '#8faab4', '#a3bac0', '#c0d0d0', far=True)
     s.mist([(420, 684, 480, 18, .9), (1150, 686, 480, 16, .85)], '#eef4f5')
     big = [(x, 703 + r.normal(0, 3), h) for x, h in ((-8, 300), (46, 380), (104, 330), (150, 236), (196, 268), (238, 170), (282, 130), (330, 96), (1330, 120), (1368, 170), (1404, 214), (1446, 300), (1494, 250), (1540, 350), (1590, 300), (1290, 84), (640, 60), (668, 78), (1120, 58))]
     s.firs(big, '#36565a', '#527673', '#8fae98', 4)
     x = np.linspace(-10, W + 10, 90); s.fill([np.vstack([np.stack([x, 702 + 3 * np.sin(x / 60)], 1), [(W + 10, 716), (-10, 716)]])], '#6d8a72'); s.fill([np.vstack([np.stack([x, 702 + 3 * np.sin(x / 60)], 1), np.stack([x, 706 + 3 * np.sin(x / 47)], 1)[::-1]])], '#b3bf8e')
-    s.water(716, '#d3e2ec', '#a4c0d8', .7)
+    s.water(716, '#e4e6ea', '#93b4d3', .78, .3, 'M0 1432H3200V1630H2560L2400 1690H400L0 1660z')
     s.layer('front')
     s.ripples(40, '#f5fafb', 726, 850, 1, .55); s.ripples(14, '#7f9fb8', 740, 850, 1, .3)
     x = np.linspace(-10, W + 10, 100); top = 852 + 9 * np.sin(x / 130) + r.normal(0, 1.5, 100) - 26 * np.exp(-((x - 1420) / 240) ** 2) - 16 * np.exp(-((x - 160) / 240) ** 2)
@@ -259,13 +294,13 @@ def rainier():
     s.shape(1214, 832, 1.25, F.walker('#b8402c', stick=True), -1)
     s.birds(560, 260, 7, '#5b7086')
     s.seal(1536, 838, 'M5 34C12 28 14 16 18 13L23 13C27 18 28 28 34 34M12 26L18 22L22 26L27 23')
-    s.glow([])
+    s.sky_at_night = {'moon': (640, 170), 'phase': .5, 'sky': ('#0a1633', '#1a3463', '#456698')}
     return s
 
 def zion():
     s = Scene('zion', 'The Watchman, Zion', 'The Watchman above the Virgin River, cottonwoods along the bank and a heron in the shallows', 67)
     r = s.rng
-    s.layer('back').sky((0, '#8fb0cf'), (.4, '#b3cadc'), (.7, '#dfe7e8'), (.82, '#f2ece2'))
+    s.layer('back').sky((0, '#77a3cd'), (.34, '#abc8de'), (.56, '#e6e3dc'), (.72, '#f8e3c6')); s.glow(1240, 610, 560, 260, '#ffe0a8', .8); s.cloud(30, 380, '#fffaf0', 27, .9, .5)
     on, lit, dist, z = view('zion')
     s.layer('land')
     yy, xx = np.mgrid[0:H, 0:W]
@@ -273,23 +308,24 @@ def zion():
     streak = noise(r, 130, 6, 3)
     far = on & (dist > 1500); near = on & (dist <= 1500)
     # The Watchman, set over to the right by itself.
+    s.layer('far')
     t = norm(lit, far & (xx > 960), 2, 98) * .7 + .14 + strata * .14 + streak * .2 * np.clip((z - 1450) / 150, 0, 1)
     s.rock(far, t, ramp('#7d6470', '#a97368', '#cf9378', '#eec09c', '#f9e2c8', n=7), least=16, eps=.75, soft=.7)
     s.veil(430, 700, '#efe9e2', 0, .9, (.5, .36))
-    s.mist([(1130, 620, 330, 24, .8), (1450, 640, 300, 24, .85), (900, 520, 260, 16, .6)], '#f7f4ee')
-    t = norm(lit, near) * .5 + .2 + strata * .2 + streak * .1 + noise(r, 50, 40, 3) * .2
+    s.mist([(1130, 620, 330, 24, .8), (1450, 640, 300, 24, .85), (900, 600, 220, 36, .5)], '#f7f4ee')
+    s.layer('land')
     n2 = near & (yy < 760)
-    t = cv2.GaussianBlur(norm(lit, near) * .55 + .16 + streak * .26 + strata * .2 + crags(r, near, .12, 120, 3) * .16, (0, 0), 1.2)
-    s.rock(n2, t, ramp('#9a8590', '#b79a99', '#d0b5a9', '#e8d6c8', n=5), least=60, eps=1.1)
-    s.veil(60, 700, '#eee9e4', 0, .97, (.55, .5))
-    s.mist([(300, 560, 420, 34, .8), (620, 640, 380, 30, .85), (160, 420, 260, 18, .5)], '#f7f4ef')
+    t = cv2.GaussianBlur(norm(lit, near) * .56 + .2 + streak * .2 + strata * .24 + noise(r, 50, 40, 3) * .08, (0, 0), 1.1)
+    s.rock(n2, t, ramp('#745866', '#9c6c66', '#c48f78', '#e8bd9b', n=5), least=60, eps=1.1)
+    s.veil(330, 704, '#efe8e1', 0, .93, (.55, .3))
+    s.mist([(330, 640, 330, 44, .75), (660, 660, 300, 38, .8)], '#f7f4ef')
     tips = np.array([(x + r.normal(0, 13), 704 - r.uniform(4, 44) * k) for x, k in zip(np.linspace(-20, W + 20, 56), r.uniform(.5, 1.3, 56)) for _ in range(6)])
     s.leaves(tips, ('#7f9c86', '#b3bf8a', '#ecdc9f'), 26, 12, (2.6, 2.1, 1.7), .8, spacing=1.2)
     for tx, L, w, a in ((1290, 58, 13, -84), (1420, 70, 16, -96), (1530, 62, 14, -88), (720, 40, 8, -92), (600, 48, 10, -86)):
         k = s.tree(tx, 716, L * 1.1, w, a, 3, 32, .08, .07, .78, wood=('#4a4540', '#94897a'), twig='#6a6156'); s.leaves(k, ('#7d9670', '#c8b866', '#f3dc92'), 34, 14, (2.3, 1.9, 1.6))
     x = np.linspace(-10, W + 10, 90); s.fill([np.vstack([np.stack([x, 712 + 3 * np.sin(x / 50)], 1), [(W + 10, 730), (-10, 730)]])], '#8b7d68'); s.fill([np.vstack([np.stack([x, 712 + 3 * np.sin(x / 50)], 1), np.stack([x, 717 + 3 * np.sin(x / 37)], 1)[::-1]])], '#c5bd8b')
     s.boulders([(q, 730 + r.uniform(0, 3), r.uniform(7, 20)) for q in r.uniform(0, W, 26)], ('#8a6a66', '#b88f80', '#e6c8b0'))
-    s.water(729, '#d6e2e6', '#9fbdcf', .66)
+    s.water(729, '#e8e4dd', '#94b7cb', .7, open='M0 1458H3200V1800H710L600 1700H0z')
     s.layer('front')
     s.ripples(54, '#f7faf8', 738, 890, 1.1, .6); s.ripples(20, '#6f95ab', 745, 890, 1, .35)
     s.boulders([(1010, 806, 26), (1050, 812, 17), (1240, 850, 40), (1300, 862, 30), (1180, 858, 20), (780, 776, 13), (806, 778, 9)], ('#7f6063', '#b18678', '#ebcdb4'))
@@ -301,14 +337,14 @@ def zion():
     s.grass(np.stack([r.uniform(0, 340, 90), 846 + r.uniform(-6, 48, 90)], 1), '#efe0a4', 1, 24, 4); s.grass(np.stack([r.uniform(0, 340, 60), 850 + r.uniform(-6, 48, 60)], 1), '#4f5a45', 1, 22, 4)
     s.birds(900, 250, 6, '#6a6a78')
     s.seal(1536, 838, 'M5 35L13 22L19 8L25 21L33 35M14 35L19 24L24 35')
-    s.sky_at_night = {'moon': (700, 130)}
+    s.sky_at_night = {'moon': (900, 150), 'phase': .34, 'sky': ('#0c1530', '#22305c', '#5a648f'), 'fog': '#84889a', 'warm': 1}
     return s
 
 def golden_gate():
     """The bridge at its true size, seen from the bluffs off its south end."""
     s = Scene('golden-gate', 'Golden Gate', 'The Golden Gate Bridge rising out of sea fog, with a wind-bent cypress and a small sailboat', 71)
     r = s.rng
-    s.layer('back').sky((0, '#90afcd'), (.42, '#b2c9dc'), (.7, '#dce6eb'), (.84, '#edf1f1'))
+    s.layer('back').sky((0, '#86aabf'), (.36, '#aeccd3'), (.6, '#e0e8e2'), (.76, '#f8ecd6')); s.glow(620, 640, 620, 260, '#ffe9c0', .7); s.cloud(40, 460, '#ffffff', 41, .55, .46)
     s.layer('land')
     yy, xx = np.mgrid[0:H, 0:W]
     def hills(seed, base, amp, k, ramp_, least=30, tilt=0):
@@ -339,12 +375,12 @@ def golden_gate():
             for X in (0, 1280): tower(s, P, X, zz, red, lit_)
     for X in (0, 1280):   # struts between the two legs of each tower
         for lo, hi in ((222, 211), (190, 180), (156, 146), (120, 108), (60, 50), (30, 22)): s.fill([[P(X, lo, 0), P(X, lo, 27), P(X, hi, 27), P(X, hi, 0)]], red if lo > 67 else dark)
-    s.veil(640, 800, '#edf2f3', 0, 1, (.45, .5))
-    s.mist([(380, 742, 480, 48, .95), (800, 728, 420, 36, .9), (1240, 746, 470, 50, .95), (1560, 700, 260, 34, .8), (560, 660, 260, 15, .6), (980, 668, 230, 13, .5)], '#f8fafa')
-    s.water(792, '#d9e6ec', '#a6c1d3', .45)
+    s.veil(650, 800, '#e6eef0', 0, .86, (.5, .4))
+    s.mist([(400, 748, 340, 46, .85), (790, 744, 260, 34, .7), (1250, 752, 330, 44, .85), (1550, 716, 200, 40, .7), (600, 690, 180, 34, .45)], '#f8fafa')
+    s.water(792, '#d5e2e4', '#86adbc', .62, open='M0 1584H3200V1800H790L640 1700L560 1584z')
     s.layer('front')
     s.ripples(50, '#f7fbfb', 798, 890, 1.1, .6); s.ripples(16, '#7f9fb5', 805, 890, 1, .35)
-    x0, y0 = 1010, 838; s.fill([[(x0 - 22, y0 - 5), (x0 + 26, y0 - 5), (x0 + 18, y0 + 3), (x0 - 16, y0 + 3)]], '#3f4d5c'); s.fill([[(x0 + 1, y0 - 7), (x0 + 1, y0 - 62), (x0 + 25, y0 - 8)]], '#fbf8ef'); s.fill([[(x0 - 2, y0 - 7), (x0 - 2, y0 - 54), (x0 - 18, y0 - 8)]], '#e3e6e2'); s.stroke([[(x0, y0 - 5), (x0, y0 - 66)]], '#4b4c46', 1.2); s.stroke([[(x0 - 14, y0 + 6), (x0 + 10, y0 + 6)], [(x0 - 6, y0 + 10), (x0 + 4, y0 + 10)]], '#f7fbfb', 1)
+    x0, y0 = 1010, 838; s.fill([[(x0 + 1, y0 + 5), (x0 + 2, y0 + 42), (x0 + 22, y0 + 6)], [(x0 - 2, y0 + 5), (x0 - 3, y0 + 36), (x0 - 16, y0 + 6)]], '#f4f5ef', .38); s.fill([[(x0 - 22, y0 - 5), (x0 + 26, y0 - 5), (x0 + 18, y0 + 3), (x0 - 16, y0 + 3)]], '#3f4d5c'); s.fill([[(x0 + 1, y0 - 7), (x0 + 1, y0 - 62), (x0 + 25, y0 - 8)]], '#fbf8ef'); s.fill([[(x0 - 2, y0 - 7), (x0 - 2, y0 - 54), (x0 - 18, y0 - 8)]], '#e3e6e2'); s.stroke([[(x0, y0 - 5), (x0, y0 - 66)]], '#4b4c46', 1.2); s.stroke([[(x0 - 14, y0 + 6), (x0 + 10, y0 + 6)], [(x0 - 6, y0 + 10), (x0 + 4, y0 + 10)]], '#f7fbfb', 1)
     # Headland and cypress.
     on = yy > 800 + 150 * np.clip((np.arange(W) - 190) / 260., 0, 1) ** 1.5 - 34 * np.exp(-((np.arange(W) - 70) / 130.) ** 2) + noise(r, 26, 2, 4)[300] * 6
     s.rock(on & (np.arange(W) < 470), .8 - np.clip((yy - 800) / 140, 0, .6) + crags(r, on, .4, 160, 8) * .3 + noise(r, 60, 50, 3) * .2, ramp('#4f6468', '#75898a', '#a9b5a6', '#dcd9b8', n=5), 16, .9)
@@ -354,8 +390,8 @@ def golden_gate():
     s.dab(np.stack([r.normal(180, 60, 120), 806 + np.abs(r.normal(0, 16, 120))], 1), '#e0913a', 2.6)
     s.birds(620, 300, 8, '#5f7285'); s.birds(860, 600, 4, '#7d8f9d', 5)
     s.seal(1536, 838, 'M12 36V8M26 36V8M12 14H26M12 24H26M4 20C8 18 10 14 12 8M26 8C28 14 30 18 34 20')
-    s.sky_at_night = {'moon': (640, 150)}
-    s.glow([(*P(X, 231, 13), 13) for X in (0, 1280)] + [(*P(x, deck(x) + 7), 5) for x in np.arange(-300, 1600, 92)])
+    s.sky_at_night = {'moon': (790, 170), 'sky': ('#0a1a2e', '#1c3c58', '#4d7389'), 'fog': '#8594a0'}
+    s.bulbs([P(X, 229, z) for X in (0, 1280) for z in (0, 27)], 8, '#ff7a5c'); s.bulbs([q for q in (P(x, deck(x) + 6) for x in np.r_[np.arange(80, 1330, 46), np.arange(1330, 1600, 16)]) if 516 < q[0] < W and not 1028 < q[0] < 1092], 6, streak=True)
     return s
 
 def tower(s, P, X, z, body, edge):

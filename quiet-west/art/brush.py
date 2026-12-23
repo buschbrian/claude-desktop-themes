@@ -12,6 +12,7 @@ import numpy as np
 
 W, H = 1600, 900
 HERE = Path(__file__).parent
+FINE = False   # the wallpapers have no size to fit in, so they get more washes and closer edges
 
 def num(v): return str(v) if v < 0 else ' ' + str(v)
 
@@ -39,6 +40,21 @@ def dots(pts):
     d = np.diff(np.vstack([[0, 0], p]), axis=0)
     return ''.join('m' + (num(a) + num(b)).strip() + 'h0' for a, b in d).replace(' -', '-')
 
+def flecks(pts, v):
+    """Leaves: short dashes of a pointed brush, all leaning the way `v` says."""
+    p = np.unique(np.rint(np.asarray(pts, float) * 2).astype(int), axis=0)
+    order = np.lexsort((p[:, 1] * np.where((p[:, 0] // 16) % 2, -1, 1), p[:, 0] // 16)); p = p[order]
+    d = p - np.vstack([[0, 0], p[:-1] + v]); e = 'l' + (num(v[0]) + num(v[1])).strip()
+    return ''.join('m' + (num(a) + num(b)).strip() + e for a, b in d).replace(' -', '-')
+
+def spline(pts, n=10):
+    """A smooth line through a few points set down by hand."""
+    p = np.asarray(pts, float); p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); o = []
+    for a, b, c, d in zip(p[:-3], p[1:-2], p[2:-1], p[3:]):
+        t = np.linspace(0, 1, n, endpoint=False)[:, None]
+        o.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.vstack(o + [p[-2:-1]])
+
 def hexmix(a, b, t):
     A, B = [[int(c[i:i+2], 16) for i in (1, 3, 5)] for c in (a, b)]
     return '#' + ''.join('%02x' % round(x + (y - x) * t) for x, y in zip(A, B))
@@ -59,6 +75,21 @@ def crags(rng, on, slant=.5, across=190, down=5, h=H, w=W):
         bend = noise(rng, 9, 7, 3, h, w) * 46   # no two gullies run quite the same way
         o += a * (1 - 2 * np.abs(cv2.remap(n, xx + w / 2 + yy * sl + bend, yy + bend * .4, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)) * 1.6)
     return np.where(on, o / 2.6, 0)
+
+def ribs(rng, on, top, across=60, along=3.2, bend=.05):
+    """Ridges and gullies running down from a summit, the way snow and water leave them."""
+    yy, xx = np.mgrid[0:H, 0:W].astype('f4'); x, y = xx - top[0], np.maximum(yy - top[1] + 60, 8)
+    a = np.arctan2(x, y) + noise(rng, 7, 7, 3) * bend; d = np.hypot(x, y)
+    n = noise(rng, across, along, 4)
+    o = 1 - 2.6 * np.abs(cv2.remap(n, ((a / np.pi + .5) * (W - 1)).astype('f4'), np.clip(d / 1300 * H, 0, H - 1).astype('f4'), cv2.INTER_LINEAR))
+    return np.where(on, o, 0)
+
+def downhill(t, on, top, by=26, keep=.35):
+    """Draw a tone out along the fall of the slope, so patches of snow and rock become streaks of it."""
+    t = np.where(on, t, t[on].mean()).astype('f4'); f = cv2.WARP_POLAR_LINEAR | cv2.INTER_LINEAR; R = 1500
+    p = cv2.warpPolar(t, (R, 3600), top, R, f); p = cv2.GaussianBlur(p, (0, 0), sigmaX=by, sigmaY=1.2)
+    q = cv2.warpPolar(p, (W, H), top, R, f | cv2.WARP_INVERSE_MAP)
+    q = q * (1 - keep) + t * keep; return (q - q[on].mean()) * 1.35 + q[on].mean()
 
 def carry(rng, on, t):
     """Run a landform on down behind the haze, where the elevation was left out for being too near."""
@@ -99,8 +130,8 @@ class Scene:
     def __init__(s, name, title, alt, seed):
         s.name, s.title, s.alt = name, title, alt
         s.rng = np.random.default_rng(seed)
-        s.back, s.land, s.front, s.defs, s.night = [], [], [], [], []
-        s.occ = np.zeros((H, W), 'u1')          # where anything stands, so no star shines through it
+        s.back, s.far, s.land, s.front, s.defs, s.lamps, s.over = [], [], [], [], [], [], []
+        s.r2 = np.random.default_rng(seed + 1000)   # for later touches, so they move nothing already placed
         s.ids = 0; s.clumps = {}
         s.to = s.land
 
@@ -111,47 +142,57 @@ class Scene:
     def fill(s, polys, color, o=None, extra=''):
         d = path(polys, True)
         if d: s.add(f'<path d="{d}" fill="{color}"' + (f' opacity="{o}"' if o else '') + extra + '/>')
-        s.stamp(polys)
-    def stamp(s, polys):
-        if s.to is not s.back: cv2.fillPoly(s.occ, [np.rint(np.asarray(p)).astype('i4') for p in polys if len(p) > 2], 255)
     def stroke(s, lines, color, w, o=None):
         if not len(lines): return
         if len(lines) > 60:   # neighbours next to each other, so each move is a small number
             lines = sorted(lines, key=lambda l: (l[0][0] // 14, l[0][1] * (1 if (l[0][0] // 14) % 2 else -1)))
         s.add(f'<path d="{path(lines)}" fill="none" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
-        if s.to is not s.back: cv2.polylines(s.occ, [np.rint(np.asarray(l)).astype('i4') for l in lines], False, 255, max(1, round(w)))
     def dab(s, pts, color, w, o=None):
         if not len(pts): return
         s.add(f'<path d="{dots(pts)}" stroke="{color}" stroke-width="{round(w*2,1)}"' + (f' opacity="{o}"' if o else '') + '/>')
-        if s.to is not s.back:
-            p = np.rint(np.asarray(pts)).astype(int); p = p[(p[:, 0] >= 0) & (p[:, 0] < W) & (p[:, 1] >= 0) & (p[:, 1] < H)]
-            s.occ[p[:, 1], p[:, 0]] = 255
-    def gradient(s, stops, x2=0, y2=1):
+    def gradient(s, stops, x2=0, y2=1, cls=''):
         i = s.ident()
-        s.defs.append(f'<linearGradient id="{i}" x2="{x2}" y2="{y2}">' + ''.join(f'<stop offset="{a}" stop-color="{c}"' + (f' stop-opacity="{o}"' if o < 1 else '') + '/>' for a, c, o in stops) + '</linearGradient>')
+        s.defs.append(f'<linearGradient id="{i}"{cls} x2="{x2}" y2="{y2}">' + ''.join(f'<stop offset="{a}" stop-color="{c}"' + (f' stop-opacity="{o}"' if o < 1 else '') + '/>' for a, c, o in stops) + '</linearGradient>')
         return f'url(#{i})'
     def rect(s, x, y, w, h, fill, extra=''): s.add(f'<rect x="{round(x*2)}" y="{round(y*2)}" width="{round(w*2)}" height="{round(h*2)}" fill="{fill}"{extra}/>')
 
     # -- air --------------------------------------------------------------
     def sky(s, *stops):
         s.air = stops[-1][1]
-        s.rect(0, 0, W, H, s.gradient([(a, c, 1) for a, c in stops]))
+        k = lambda a: round((a * H + 100) / (H + 100), 3)   # it runs on above the picture, for taller screens
+        s.rect(0, -100, W, H + 100, s.gradient([(k(a) if a else 0, c, 1) for a, c in stops]))
+    def glow(s, x, y, a, b, color, o=.8):
+        """Low sun somewhere behind the haze."""
+        i = s.ident(); s.defs.append(f'<radialGradient id="{i}"><stop offset="0" stop-color="{color}"/><stop offset=".4" stop-color="{color}" stop-opacity=".5"/><stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient>')
+        s.add(f'<ellipse class="d" cx="{x*2}" cy="{y*2}" rx="{a*2}" ry="{b*2}" fill="url(#{i})" opacity="{o}"/>')
+    def cloud(s, y0, y1, color, seed, o=.8, cut=.5, freq='.0011 .0075'):
+        """High thin cloud, pulled out by the wind."""
+        i = s.ident(); r, g, b = [round(int(color[k:k+2], 16) / 255, 3) for k in (1, 3, 5)]
+        s.defs.append(f'<filter id="{i}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="{freq}" numOctaves="5" seed="{seed}"/><feColorMatrix values="0 0 0 0 {r} 0 0 0 0 {g} 0 0 0 0 {b} 3.4 0 0 0-{round(3.4*cut,2)}"/><feComposite in2="SourceGraphic" operator="in"/></filter>')
+        g_ = s.gradient([(0, '#fff', 0), (.35, '#fff', 1), (.7, '#fff', 1), (1, '#fff', 0)])
+        s.add(f'<g class="d" opacity="{o}"><rect y="{y0*2}" width="3200" height="{(y1-y0)*2}" fill="{g_}" filter="url(#{i})"/></g>')
     def veil(s, y0, y1, color, top=0, bottom=1, mid=None):
         """Mist that thickens downward."""
         k = (y1 - y0) / (H - y0)   # below y1 it holds, so it never ends in a line
         st = [(0, color, top), (round(k, 3), color, bottom)]
         if mid: st.insert(1, (round(mid[0] * k, 3), color, mid[1]))
-        s.rect(0, y0, W, H - y0, s.gradient(st))
+        s.rect(0, y0, W, H - y0, s.gradient(st, cls=' class="v"'))
     def mist(s, puffs, color):
         """Soft banks of cloud: x, y, half width, half height, strength."""
         i = s.ident()
-        s.defs.append(f'<radialGradient id="{i}"><stop offset="0" stop-color="{color}"/><stop offset=".45" stop-color="{color}" stop-opacity=".62"/><stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient>')
-        for x, y, a, b, o in puffs: s.add(f'<ellipse cx="{round(x*2)}" cy="{round(y*2)}" rx="{round(a*2)}" ry="{round(b*2)}" fill="url(#{i})" opacity="{o}"/>')
+        s.defs.append( f'<radialGradient id="{i}" class="v"><stop offset="0" stop-color="{color}"/><stop offset=".45" stop-color="{color}" stop-opacity=".62"/><stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient>')
+        s.add('<g filter="url(#mw)">')
+        for x, y, a, b, o in puffs:
+            if b < 24: o, b = round(o * (.4 + b / 40), 2), b * .5 + 14   # a thin bank reads as a bar of light, so it is let out and thinned
+            s.add(f'<ellipse cx="{round(x*2)}" cy="{round(y*2)}" rx="{round(a*2)}" ry="{round(b*2)}" fill="url(#{i})" opacity="{o}"/>')
+        s.add('</g>')
 
     # -- rock -------------------------------------------------------------
     def rock(s, on, tone, ramp, least=14, eps=.6, soft=.9, base=None):
         """Paint a landform as flat washes, darkest first, each one lighter and smaller.
         `tone` is 0 in shadow to 1 in light."""
+        if FINE:
+            ramp = [ramp[0]] + [c for a, b in zip(ramp, ramp[1:]) for c in (hexmix(a, b, .5), b)]; least *= .4; eps *= .55; soft *= .8
         m = cv2.GaussianBlur(on.astype('f4'), (0, 0), .7)
         s.fill(contours(m, .5, 60, eps * .8), base or ramp[0])
         t = cv2.GaussianBlur(np.where(on, tone, 0).astype('f4'), (0, 0), soft) / np.maximum(cv2.GaussianBlur(on.astype('f4'), (0, 0), soft), .05)
@@ -211,38 +252,41 @@ class Scene:
         A few clumps are drawn, then set at every twig's end."""
         key = (tuple(colors), each, r, flat); ks = s.clumps.setdefault(key, [])
         for _ in range(kinds - len(ks)):
-            i = s.ident(); ks.append(i); g = s.rng.normal(0, 1, (each * 3, 2)) * r * [1, flat]
+            i = s.ident(); ks.append(i); g = s.rng.normal(0, 1, (each * 3, 2)) * r * [1, flat]; g *= np.minimum(1, 2.1 * r / np.maximum(np.hypot(g[:, 0], g[:, 1] / flat), 1))[:, None]
             g[:, 1] += np.abs(s.rng.normal(0, 1, len(g))) * droop
-            q = np.argsort(-(g[:, 0] * .5 + g[:, 1]) / r + s.rng.normal(0, .5, len(g))); k = 0; o = ''
+            q = np.argsort(-(g[:, 0] * .5 + g[:, 1]) / r + s.rng.normal(0, .5, len(g))); k = 0
+            th = np.linspace(0, 2 * np.pi, 11)[:-1]; q0 = np.stack([np.cos(th) * r * 1.25, np.sin(th) * r * flat * 1.1 + r * .2], 1) * s.r2.uniform(.75, 1.15, (10, 1))
+            o = f'<path d="{path([q0], True)}" fill="{colors[0]}" opacity=".3"/>'
             for col, f, w in zip(colors, share, size):
-                m = int(len(g) * f); o += f'<path d="{dots(g[q[k:k+m]])}" stroke="{col}" stroke-width="{round(w*2,1)}"/>'; k += m
+                m = int(len(g) * f); v = np.array([s.r2.integers(2, 4), s.r2.integers(-3, 3)]); o += f'<path d="{flecks(g[q[k:k+m]], v)}" stroke="{col}" stroke-width="{round(w*2,1)}"/>'; k += m
             s.defs.append(f'<g id="{i}">{o}</g>')
         tips = tips[(tips[:, 0] > -40) & (tips[:, 0] < W + 40) & (tips[:, 1] > -40)]
         cell = np.floor(tips / (r * spacing)).astype(int)   # one clump is enough where twigs crowd
         tips = tips[np.unique(cell, axis=0, return_index=True)[1]]
         for x, y in tips[np.argsort(tips[:, 1])]:
             s.add(f'<use href="#{s.rng.choice(ks)}" x="{round(x*2)}" y="{round(y*2)}"/>')
-            if s.to is not s.back: cv2.circle(s.occ, (int(x), int(y)), int(r), 255, -1)
-    def firs(s, spots, dark, mid, light, kinds=3):
+    def firs(s, spots, dark, mid, light, kinds=3, far=False):
         """Tall conifers. A few are drawn and then planted many times."""
         ks = []
         for _ in range(kinds):
             i = s.ident(); ks.append(i); a, b, c = [], [], []
-            hh = 200; y = 6.
-            a.append([(0, 0), (0, hh)])
-            while y < hh * .96:
-                w = 3 + (y / hh) ** .85 * 34 * s.rng.uniform(.65, 1.15)
+            hh = 200; y = 7.; q = s.r2
+            a.append([(0, -9), (-1.6, 8), (-4, hh), (4, hh), (1.6, 8)])
+            while y < hh * .95:
+                w = 2.5 + (y / hh) ** .8 * 27
                 for sg in (-1, 1):
-                    ww = w * s.rng.uniform(.7, 1.1); dr = ww * s.rng.uniform(.28, .5)
-                    a.append([(0, y - 3), (sg * ww * .55, y + dr * .5), (sg * ww, y + dr * 1.15)])
-                    b.append([(sg * ww * .2, y + dr * .1), (sg * ww * .9, y + dr)])
-                    if sg < 0 or s.rng.random() < .3: c.append([(sg * ww * .4, y + dr * .2), (sg * ww * .85, y + dr * .8)])
-                y += 3.2 + y * .016
-            s.defs.append(f'<g id="{i}" fill="none"><path d="{path(a)}" stroke="{dark}" stroke-width="9"/><path d="{path(b)}" stroke="{mid}" stroke-width="5"/><path d="{path(c)}" stroke="{light}" stroke-width="2.4"/></g>')
+                    if q.random() < .07: continue   # a bough lost to snow
+                    ww = w * q.uniform(.62, 1.12); dr = ww * q.uniform(.42, .66); t = 1.4 + ww * .13; y1 = y + q.uniform(-1.5, 1.5)
+                    f = [(sg * -1.5, y1 - 4), (sg * ww * .5, y1 + dr * .3), (sg * ww, y1 + dr), (sg * ww * .8, y1 + dr + t * .5), (sg * ww * .5, y1 + dr * .7 + t * 1.5), (sg * ww * .2, y1 + dr * .6 + t), (sg * -1.5, y1 + t * 1.6)]
+                    a.append(f[::-sg])   # both sides wound the same way, or they would cut holes where they meet
+                    if far: continue     # in the mist only the outline tells
+                    if ww > 5: b.append([(sg * 1.5, y1 - 2), (sg * ww * .5, y1 + dr * .32), (sg * ww * .92, y1 + dr * .95), (sg * ww * .48, y1 + dr * .55 + t * .4)])
+                    if ww > 6 and (sg < 0 or q.random() < .4): c.append([(sg * ww * .22, y1 + dr * .06), (sg * ww * .56, y1 + dr * .4), (sg * ww * .9, y1 + dr * .9)])
+                y += q.uniform(4.2, 6.6) + y * .014
+            s.defs.append(f'<path id="{i}" d="{path(a, True)}" fill="{dark}"/>' if far else f'<g id="{i}"><path d="{path(a, True)}" fill="{dark}"/><path d="{path(b, True)}" fill="{mid}"/><path d="{path(c)}" fill="none" stroke="{light}" stroke-width="1.8"/></g>')
         for x, y, h in sorted(spots, key=lambda q: q[1]):
             k = h / 200; f = s.rng.choice([-1, 1])
             s.add(f'<use href="#{s.rng.choice(ks)}" transform="translate({round(x*2)} {round((y-h)*2)})scale({round(k*f*s.rng.uniform(.85,1.1),2)} {round(k,2)})"/>')
-            s.stamp([[(x, y - h), (x + h * .16, y), (x - h * .16, y)]])
     def grass(s, spots, color, w=1., tall=16, fan=5, lean=.15):
         """Tufts, drawn as a few small patches and planted along the ground."""
         ks = []
@@ -264,10 +308,11 @@ class Scene:
         s.fill(body, ramp[0]); s.fill(mids, ramp[1]); s.fill(tops, ramp[2])
 
     # -- water ------------------------------------------------------------
-    def water(s, y, top, bottom, mirror=.62):
+    def water(s, y, top, bottom, mirror=.62, squash=.34, open=None):
         """Still water from `y` down. Everything on land is turned over into it."""
-        s.waterline = y; Y = round(y * 2)
-        s.mirror = (Y, s.gradient([(0, top, .28), (.35, top, .5), (1, bottom, .9)]), top, mirror)
+        s.waterline = y; Y = round(y * 2); s.squash = squash   # the mountains, being far, are pressed down into the water
+        s.open = open or f'M0 {Y}H3200V1800H0z'                # where nothing on the near bank covers it
+        s.mirror = (Y, s.gradient([(0, top, .12), (.35, top, .3), (1, bottom, .85)], cls=' class="v"'), top, mirror)
     def ripples(s, n, color, y0, y1, w=1.1, o=.5):
         l = []
         for _ in range(n):
@@ -281,38 +326,78 @@ class Scene:
         for k in range(n):
             a, b, z = x + s.rng.normal(0, 46), y + s.rng.normal(0, 16), size * s.rng.uniform(.6, 1.1)
             l.append([(a - z, b - z * .28), (a - z * .45, b - z * .42), (a, b), (a + z * .5, b - z * .5), (a + z, b - z * .22)])
-        s.stroke(l, color, 1.1, .75)
+        s.add('<g class="d">'); s.stroke(l, color, 1.1, .75); s.add('</g>')
     def shape(s, x, y, k, parts, flip=1):
         """A small figure from hand-written paths, feet at x, y."""
         s.add(f'<g transform="translate({round(x*2)} {round(y*2)})scale({round(2*k*flip,3)} {round(2*k,3)})">' + ''.join(f'<path d="{d}" ' + (f'fill="{c}"' if not c.startswith('/') else f'fill="none" stroke="{c[1:].split()[0]}" stroke-width="{c.split()[1]}"') + '/>' for d, c in parts) + '</g>')
-        s.stamp([[(x - 12*k, y), (x + 12*k, y), (x + 12*k, y - 34*k), (x - 12*k, y - 34*k)]])
-    def glow(s, spots, color='#ffc670'):
-        """Lamps that are only lit in the dark."""
-        s.night.append((spots, color))
+    def strand(s, pts, w0, w1, tones, grain=5, twist=.5, power=1.):
+        """One stem of old bare wood: a shaded side, a lit side, and grain that winds along it."""
+        c = spline(pts, 10 if FINE else 4 if w0 < 20 else 7); n = len(c); d = np.gradient(c, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]; m = np.stack([-d[:, 1], d[:, 0]], 1)
+        u = np.linspace(0, 1, n); w = (w1 + (w0 - w1) * (1 - u) ** power) / 2 * (1 + s.r2.normal(0, .05, n))
+        side = lambda k: c + m * (w * k)[:, None]
+        if m[n // 3, 0] > 0: side = (lambda f: lambda k: f(-k))(side)   # so -1 is always the right-hand edge, away from the light
+        s.fill([np.vstack([side(-1), side(1)[::-1]])], tones[1]); s.fill([np.vstack([side(-1), side(-.25 + .2 * np.sin(u * 9))[::-1]])], tones[0])
+        s.fill([np.vstack([side(1), side(.5 + .25 * np.sin(u * 7 + 1))[::-1]])], tones[2])
+        lines = {0: [], 1: []}
+        for k in range(grain):
+            f = -.85 + 1.7 * (k + .5) / grain; i0 = s.r2.integers(0, max(n // 4, 1)); i1 = s.r2.integers(n * 2 // 3, n)
+            lines[k % 2].append(side(np.clip(f + twist * np.sin(u * 5 + f) * .3, -.95, .95))[i0:i1:2])
+        s.stroke([l for l in lines[0] if len(l) > 1], tones[0], 1.3, .8); s.stroke([l for l in lines[1] if len(l) > 1], tones[3], 1.3, .8)
+        return c
+    def lamp(s, polys, r=26, color='#ffc56e', water=True):
+        """A window or doorway that is only lit in the dark, and what the water makes of it."""
+        for q in polys:
+            q = np.asarray(q, float); cx, cy = q.mean(0); s.lamps.append(f'<circle cx="{round(cx*2)}" cy="{round(cy*2)}" r="{round(r*2)}" fill="url(#lp)"/><path d="{path([q], True)}" fill="{color}"/>')
+            if water and hasattr(s, 'waterline'):
+                y = 2 * s.waterline - cy; ww = np.ptp(q[:, 0]) / 2; l = [[(cx + s.r2.normal(0, 1.6) - ww * k, v), (cx + s.r2.normal(0, 1.6) + ww * k, v)] for v, k in zip(np.arange(max(y - 12, s.waterline + 3), y + 46, 3.4), np.linspace(1.1, .4, 40))]
+                s.lamps.append(f'<path d="{path(l)}" fill="none" stroke="{color}" stroke-width="3" opacity=".5"/>')
+    def bulbs(s, pts, r, color='#ffc56e', streak=False):
+        """Small lamps in a row, and the light they lay on the water."""
+        if streak:
+            l = [[(x + s.r2.normal(0, 1.4) - k, y), (x + s.r2.normal(0, 1.4) + k, y)] for x, _ in pts[::2] for y0, n in [(s.waterline + s.r2.uniform(3, 11), s.r2.integers(5, 12))] for y, k in zip(y0 + np.cumsum(s.r2.uniform(3, 8, n)), np.linspace(4.2, 1, n)) if s.r2.random() > .25]
+            s.lamps.append(f'<path d="{path(l)}" fill="none" stroke="{color}" stroke-width="2.4" opacity=".34" clip-path="url(#nw)"/>')
+        s.lamps += [f'<circle cx="{round(x*2)}" cy="{round(y*2)}" r="{round(r*2)}" fill="url(#lp)"/>' for x, y in pts]; s.lamps.append(f'<path d="{dots(pts)}" stroke="{color}" stroke-width="4"/>')
     def seal(s, x, y, mark):
-        s.add(f'<g transform="translate({round(x*2)} {round(y*2)})"><rect width="38" height="46" rx="5" fill="#b8402c"/><path d="{mark}" fill="none" stroke="#f6e9dc" stroke-width="3"/></g>')
+        s.over.append(f'<g class="s" transform="translate({round(x*2)} {round(y*2)})"><rect width="38" height="46" rx="5" fill="#b8402c"/><path d="{mark}" fill="none" stroke="#f6e9dc" stroke-width="3"/></g>')
 
     # -- finish -------------------------------------------------------------
-    def svg(s, moon=(420, 150), stars=170):
-        rng = np.random.default_rng(7)
-        top = min(getattr(s, 'waterline', 640), 640)
-        block = cv2.dilate(s.occ, np.ones((7, 7), 'u1'))
-        p = rng.uniform([0, 0], [W, top], (stars * 4, 2)); p = p[rng.random(len(p)) > (p[:, 1] / top) ** .8]
-        p = np.array([q for q in p if not block[int(q[1]), int(q[0])] and (moon is None or math.hypot(q[0] - moon[0], q[1] - moon[1]) > 60)])[:stars]
-        body = ''.join(s.back) + '<g id="land">' + ''.join(s.land) + '</g>'
+    def svg(s, moon=(420, 150), phase=1., stars=190, sky=('#0b1630', '#1b2f57', '#40598a'), river=None, fog='#7e8b9b', warm=0, dim=1):
+        """Put the layers together. `phase` is how much of the moon is lit; `river` lays the Milky Way: x, y, angle.
+        `warm` lets red rock keep some of its color, 0 to 1, and `dim` lowers the brightest tones where there is little moon."""
+        rng = np.random.default_rng(int(s.rng.bit_generator.seed_seq.entropy)); top = min(getattr(s, 'waterline', 700), 700)
+        p = rng.uniform([0, -100], [W, top], (stars * 4, 2)); p = p[rng.random(len(p)) > np.clip(p[:, 1] / top, 0, 1) ** .7]
+        if moon: p = p[np.hypot(p[:, 0] - moon[0], p[:, 1] - moon[1]) > 70 + 60 * phase]
+        p = p[:stars]; n = f'<rect y="-200" width="3200" height="2000" fill="url(#nt)"/>'
+        s.defs.append('<linearGradient id="nt" x2="0" y2="1">' + ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip((0, .45, .8), sky)) + '</linearGradient>')
+        if river:
+            x, y, a = river; q = rng.normal(0, 1, (420, 2)) * [620, 54]; t = math.radians(a); q = q @ np.array([[math.cos(t), math.sin(t)], [-math.sin(t), math.cos(t)]]) + [x, y]; q = q[(q[:, 0] > 0) & (q[:, 0] < W) & (q[:, 1] > -100) & (q[:, 1] < top)]
+            s.defs.append('<linearGradient id="mg" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="mf" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".0024 .0062" numOctaves="5" seed="12"/><feColorMatrix values=".5 0 0 0 .5 0 .3 0 0 .58 0 0 0 0 .92 0 2.7 0 0-.86"/><feComposite in2="SourceGraphic" operator="in"/></filter>')
+            n += f'<g transform="translate({x*2} {y*2})rotate({a})" opacity=".5"><rect x="-2300" y="-330" width="4600" height="660" fill="url(#mg)" filter="url(#mf)"/></g><path d="{dots(q)}" stroke="#e8eeff" stroke-width="1.7" opacity=".75"/>'
+        n += f'<path d="{dots(p[::7])}" stroke="#fff" stroke-width="4.4"/><path d="{dots(p[1::7])}" stroke="#ffe9cf" stroke-width="3.4"/><path d="{dots(np.vstack([p[k::7] for k in range(2, 7)]))}" stroke="#d3e0ff" stroke-width="2.3" opacity=".75"/>'
+        if moon:
+            x, y = moon[0] * 2, moon[1] * 2; R = 34; k = round(R * abs(1 - 2 * phase), 1); sweep = int(phase > .5)
+            n += f'<circle cx="{x}" cy="{y}" r="{round(200+220*phase)}" fill="url(#mh)"/>' + (f'<circle cx="{x}" cy="{y}" r="{R}" fill="#f7f2e4"/><path d="M{x-14} {y-16}q12-8 18 2t-8 14t-14-4zM{x+6} {y+4}q12-4 12 6t-12 6z" fill="#d9d6cf" opacity=".6"/>' if phase > .97 else f'<circle cx="{x}" cy="{y}" r="{R}" fill="#8fa3cc" opacity=".24"/><path d="M{x} {y-R}A{R} {R} 0 0 1 {x} {y+R}A{k} {R} 0 0 {sweep} {x} {y-R}z" fill="#f7f2e4" transform="rotate(24 {x} {y})"/>')
+        body = '<g id="far">' + ''.join(s.far) + '</g><g id="land">' + ''.join(s.land) + '</g>'
         if hasattr(s, 'mirror'):
             Y, g, top_c, o = s.mirror
-            body += f'<g clip-path="url(#w)"><rect y="{Y}" width="3200" height="1800" fill="{top_c}"/><use href="#land" transform="translate(0 {2*Y})scale(1-1)" opacity="{o}" filter="url(#r)"/><rect y="{Y}" width="3200" height="{1800-Y}" fill="{g}"/></g>'
-            s.defs.append(f'<clipPath id="w"><path d="M0 {Y}H3200V1800H0z"/></clipPath><filter id="r" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".004 .07" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="A"/></filter>')
-        body += ''.join(s.front)
-        n = f'<rect width="3200" height="1800" fill="url(#nt)" style="mix-blend-mode:multiply"/>'
-        if len(p): n += f'<path d="{dots(p[::3])}" stroke="#fff" stroke-width="3.4" opacity=".9"/><path d="{dots(np.delete(p, np.s_[::3], 0))}" stroke="#dbe6ff" stroke-width="2.2" opacity=".7"/>'
-        if moon: 
-            x, y = moon[0] * 2, moon[1] * 2
-            n += f'<circle cx="{x}" cy="{y}" r="330" fill="url(#mh)"/><circle cx="{x}" cy="{y}" r="34" fill="#f6f1e2"/>'
-        for spots, c in s.night:
-            for x, y, r in spots: n += f'<circle cx="{round(x*2)}" cy="{round(y*2)}" r="{round(r*2)}" fill="url(#lp)"/>'
-        defs = ''.join(s.defs) + '<linearGradient id="nt" x2="0" y2="1"><stop offset="0" stop-color="#1b2a4d"/><stop offset=".55" stop-color="#36507d"/><stop offset=".8" stop-color="#4a648c"/><stop offset="1" stop-color="#1f2f50"/></linearGradient><radialGradient id="mh"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".42"/><stop offset=".22" stop-color="#dfe8ff" stop-opacity=".2"/><stop offset=".55" stop-color="#dfe8ff" stop-opacity=".06"/><stop offset="1" stop-color="#dfe8ff" stop-opacity="0"/></radialGradient><radialGradient id="lp"><stop offset="0" stop-color="#ffe2a6"/><stop offset=".12" stop-color="#ffbf66" stop-opacity=".75"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient><filter id="k" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8 .012" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.5 0 0 0-.62"/></filter>'
-        silk = '<rect width="3200" height="1800" filter="url(#k)" opacity=".07"/>'
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3200 1800" preserveAspectRatio="xMidYMid slice"><style>.n{{display:none}}@media (prefers-color-scheme:dark){{.n{{display:inline}}}}</style><defs>{defs}</defs>'
-                f'<g stroke-linecap="round" stroke-linejoin="round">{body}{silk}<g class="n">{n}</g></g></svg>')
+            far = f'<use href="#far" transform="translate(0 {round(Y*(1+s.squash))})scale(1-{s.squash})"/>' if s.far else ''
+            body += f'<g clip-path="url(#w)"><rect y="{Y}" width="3200" height="1800" fill="url(#wt)"/><g opacity="{o}" filter="url(#r)">{far}<use href="#land" transform="translate(0 {2*Y})scale(1-1)"/></g><rect y="{Y}" width="3200" height="{1800-Y}" fill="{g}"/></g>'
+            s.defs.append(f'<linearGradient id="wt" class="v"><stop stop-color="{top_c}"/></linearGradient><clipPath id="w"><path d="M0 {Y}H3200V1800H0z"/></clipPath><filter id="r" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".004 .07" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="A"/></filter>')
+        lamps = ''.join(s.lamps)
+        if moon and hasattr(s, 'waterline') and phase > .3:
+            q = s.r2; l = []; w0 = s.waterline + 3
+            for _ in range(90):
+                t = q.random() ** .8; y = w0 + (H - w0) * t; x = moon[0] + q.normal(0, 7 + 34 * t); L = q.uniform(3, 11) * (1 + 2 * t); l.append([(x - L, y), (x + L, y)])
+            lamps = f'<path d="{path(l)}" fill="none" stroke="#dbe6fb" stroke-width="2.6" opacity=".5" clip-path="url(#nw)"/>' + lamps
+            s.defs.append(f'<clipPath id="nw"><path d="{s.open}"/></clipPath>')
+        tones = lambda t, k=1: ' '.join(str(round(v * k * (1 + (dim - 1) * i / 5), 3)) for i, v in enumerate(t))
+        defs = ''.join(s.defs) + ('<radialGradient id="mh"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".5"/><stop offset=".2" stop-color="#cfdcff" stop-opacity=".2"/><stop offset=".55" stop-color="#cfdcff" stop-opacity=".06"/><stop offset="1" stop-color="#cfdcff" stop-opacity="0"/></radialGradient>'
+            '<radialGradient id="lp"><stop offset="0" stop-color="#ffcf86" stop-opacity=".7"/><stop offset=".3" stop-color="#ffb05a" stop-opacity=".25"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>'
+            '<filter id="k" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8 .012" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.5 0 0 0-.62"/></filter>'
+            '<filter id="mw" x="-.1" y="-.5" width="1.2" height="2" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".0022 .008" numOctaves="4" seed="3"/><feDisplacementMap in="SourceGraphic" scale="150" xChannelSelector="R" yChannelSelector="G"/></filter>'
+            # Night is a grade, not a wash: dark goes to ink, snow and sails to silver.
+            f'<filter id="ng" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="{round(.42 + .3 * warm, 2)}"/><feComponentTransfer><feFuncR type="table" tableValues="{tones((.02, .045, .1, .2, .33, .62), 1 + .28 * warm)}"/><feFuncG type="table" tableValues="{tones((.04, .085, .165, .29, .44, .72))}"/><feFuncB type="table" tableValues="{tones((.09, .16, .28, .44, .6, .86), 1 - .08 * warm)}"/></feComponentTransfer></filter>')
+        silk = '<rect class="k" y="-200" width="3200" height="2000" filter="url(#k)"/>'
+        css = '.n{display:none}.k{opacity:.06}@media (prefers-color-scheme:dark){.k{opacity:.018}.n{display:inline}.d{display:none}.p{filter:url(#ng)}.s{opacity:.75}.v stop{stop-color:' + fog + '}}'
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3200 1800" preserveAspectRatio="xMidYMid slice"><style>{css}</style><defs>{defs}</defs>'
+                f'<g stroke-linecap="round" stroke-linejoin="round">{"".join(s.back)}<g class="n">{n}</g><g class="p">{body}{"".join(s.front)}</g><g class="n">{lamps}</g>{silk}{"".join(s.over)}</g></svg>')

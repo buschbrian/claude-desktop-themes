@@ -1,0 +1,35 @@
+# Builds and tries the Mac parts on a real Mac.
+name: mac
+on:
+  pull_request:
+    paths: ['mac/**', 'live/**', '.github/workflows/mac.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join a day and a night
+        working-directory: mac
+        run: |
+          mkdir in && cp ../pictures/vscode.jpg in/try-day.jpg && cp ../pictures/vscode-background.jpg in/try-night.jpg
+          sips -z 600 960 in/*.jpg
+          swift make-wallpapers.swift in out
+          strings out/try.heic | grep -o 'apple_desktop:apr'
+          sips -g pixelWidth -g format out/try.heic
+      - name: Check the Terminal and iTerm files
+        run: plutil -lint mac/terminal/*.terminal mac/iterm/*.itermcolors
+      - name: Build the moving desktop and take its picture
+        working-directory: mac
+        run: |
+          sh install.sh "$RUNNER_TEMP"
+          "$RUNNER_TEMP/Quiet West.app/Contents/MacOS/quiet-west" --picture "$RUNNER_TEMP/desktop.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            ${{ runner.temp }}/desktop.png
+            mac/out/try.heic

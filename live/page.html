@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Quiet West</title>
+<style>html,body{height:100%;margin:0;background:#8795ab;overflow:hidden}canvas{display:block;width:100vw;height:100vh}@media (prefers-color-scheme:dark){html,body{background:#17233d}}</style>
+<canvas role="img" aria-label="A painted landscape"></canvas>
+<script>
+/*PLAYER*/
+const SCENES = /*SCENES*/
+// Add #zion to the address to keep one, or #zion,night to keep the hour too. Otherwise a new one hangs each day.
+// The arrow keys turn to the next. The Mac program calls quietWest itself.
+const NAMES = Object.keys(SCENES), canvas = document.querySelector('canvas'), dark = matchMedia('(prefers-color-scheme: dark)')
+const today = () => { const d = new Date(); return NAMES[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % NAMES.length] }
+const player = play(canvas, SCENES)
+let kept, hour
+const hang = () => { const name = kept ?? today(); canvas.setAttribute('aria-label', SCENES[name].title); document.title = SCENES[name].title; return player.show(name, hour ? hour === 'night' : dark.matches) }
+const read = () => { const [name, when] = location.hash.slice(1).split(','); kept = NAMES.includes(name) ? name : undefined; hour = ['day', 'night'].includes(when) ? when : undefined; hang() }
+window.quietWest = { places: NAMES.map(name => [name, SCENES[name].title]), keep(name) { kept = NAMES.includes(name) ? name : undefined; hang() }, still: player.still }
+addEventListener('hashchange', read); dark.addEventListener('change', hang); setInterval(hang, 60_000)
+addEventListener('keydown', e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { kept = NAMES.at((NAMES.indexOf(kept ?? today()) + by) % NAMES.length); hang() } })
+read()
+</script>
+</html>
