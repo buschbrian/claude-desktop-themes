@@ -84,12 +84,27 @@ def ribs(rng, on, top, across=60, along=3.2, bend=.05):
     o = 1 - 2.6 * np.abs(cv2.remap(n, ((a / np.pi + .5) * (W - 1)).astype('f4'), np.clip(d / 1300 * H, 0, H - 1).astype('f4'), cv2.INTER_LINEAR))
     return np.where(on, o, 0)
 
-def downhill(t, on, top, by=26, keep=.35):
-    """Draw a tone out along the fall of the slope, so patches of snow and rock become streaks of it."""
-    t = np.where(on, t, t[on].mean()).astype('f4'); f = cv2.WARP_POLAR_LINEAR | cv2.INTER_LINEAR; R = 1500
-    p = cv2.warpPolar(t, (R, 3600), top, R, f); p = cv2.GaussianBlur(p, (0, 0), sigmaX=by, sigmaY=1.2)
-    q = cv2.warpPolar(p, (W, H), top, R, f | cv2.WARP_INVERSE_MAP)
-    q = q * (1 - keep) + t * keep; return (q - q[on].mean()) * 1.35 + q[on].mean()
+def along(t, vx, vy, reach):
+    """Blur a tone along a field of directions, whichever way round each one points."""
+    yy, xx = np.mgrid[0:H, 0:W].astype('f4'); o = t.copy()
+    for sg in (-1, 1):
+        x, y, px, py = xx, yy, vx * sg, vy * sg
+        for _ in range(reach // 2):
+            x, y = x + px * 2, y + py * 2; o += cv2.remap(t, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            qx, qy = (cv2.remap(v, x, y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE) for v in (vx, vy)); k = np.sign(qx * px + qy * py) + 1e-6; px, py = qx * k, qy * k
+    return o / (reach // 2 * 2 + 1)
+
+def comb(t, on, reach=12, wide=1.8):
+    """Draw a tone out along its own grain, so ridges and gullies become strokes and not blots."""
+    t = np.where(on, t, t[on].mean()).astype('f4'); g = cv2.GaussianBlur(t, (0, 0), 1.4); gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)
+    a, b, c = (cv2.GaussianBlur(q, (0, 0), wide) for q in (gx * gx, gx * gy, gy * gy))
+    th = .5 * np.arctan2(2 * b, a - c) + np.pi / 2; return along(t, np.cos(th), np.sin(th), reach)
+
+def couloirs(rng, on, dist, across=150, reach=44, lean=190.):
+    """Ribs and gullies running down each face the way it falls: where ground draws away to the right, it falls to the right."""
+    d = np.where(on, np.log(np.maximum(dist, 1)), 0).astype('f4'); w = cv2.GaussianBlur(on.astype('f4'), (0, 0), 7); d = np.where(on, d, 0) + np.where(on, 0, d[on].mean())
+    dx = cv2.GaussianBlur(np.clip(cv2.Sobel(d, cv2.CV_32F, 1, 0) / 8, -.02, .02), (0, 0), 7) * lean; k = np.hypot(dx, 1)
+    n = noise(rng, across, across * .45, 3); n = along(n, dx / k, 1 / k, reach); n /= n.std(); return np.where(on, 1 - 1.5 * np.abs(n), 0)
 
 def carry(rng, on, t):
     """Run a landform on down behind the haze, where the elevation was left out for being too near."""
@@ -120,6 +135,7 @@ def contours(field, level, least, eps):
     for poly, off in zip(*g.filled(level, 1e9)):
         for k, (a, b) in enumerate(zip(off[:-1], off[1:])):
             q = poly[a:b].astype('f4')
+            q[q >= [W - 1, H - 1]] += 4; q[q <= 0] -= 4   # out past the edge, or a hair of sky shows along it
             if abs(cv2.contourArea(q)) < (least if k == 0 else least * 1.5): 
                 if k == 0: break
                 continue
@@ -218,10 +234,11 @@ class Scene:
     def tree(s, x, y, length, w, a=-90, levels=5, spread=38, gnarl=.09, up=.05, shrink=.74, kids=(2, 3), wood=('#3b3a37', '#6f6d63'), twig='#55554e', first=None, bark=True, tipw=1.):
         """Grow a tree and return where its leaves go. Limbs taper, wander and lean for the light."""
         s.floor = y - length * .35
-        big, lit, twigs, tips, scars = [], [], {1: [], 2: []}, [], []
+        big, lit, twigs, tips, scars, trunk = [], [], {1: [], 2: []}, [], [], []
         def grow(p, a, L, w, lv, first=None):
             pts, end = s.limb(p, a, L, gnarl, up)
             w1 = max(w * (.62 if lv > 1 else .5), .5)
+            if not trunk: trunk.append(pts)
             if w > 2.6:
                 big.append(s.taper(pts, w, w1, s.rng.normal(0, .07, len(pts)) if w > 9 else None))
                 if w > 5: lit.append(pts + np.array([-w * .2, -w * .12]))
@@ -229,7 +246,7 @@ class Scene:
                     for _ in range(min(int(len(pts) * w / 8), 70)):
                         k = s.rng.integers(1, len(pts) - 2); q = pts[k] + s.rng.uniform(-.38, .38) * w * np.array([1, .2]); v = pts[k+1] - pts[k]
                         scars.append([q, q + v * s.rng.uniform(.5, 1.3) + s.rng.normal(0, .6, 2)])
-            else: twigs[2 if w > 1.4 else 1].append(pts[[0, len(pts)//2, -1]])
+            elif pts[-1][1] < y - 4: twigs[2 if w > 1.4 else 1].append(pts[[0, len(pts)//2, -1]])
             if lv == 0: tips.append(pts[-1]); tips.append(pts[len(pts)//2]); return
             n = s.rng.integers(kids[0], kids[1] + 1)
             side = s.rng.choice([-1, 1])
@@ -242,7 +259,10 @@ class Scene:
                 i = int(lx[0] * (len(pts) - 1)); grow(pts[i], math.radians(lx[1]), lx[2], lx[3], lv - 1)
         grow((x, y), math.radians(a), length, w, levels, first)
         s.stroke(twigs[1], twig, .8 * tipw); s.stroke(twigs[2], twig, 1.7 * tipw)
-        s.fill(big, wood[0])
+        s.fill(big, wood[0], extra=f' stroke="{wood[0]}" stroke-width="2"')   # the line closes the slits where a limb bends sharply
+        if w > 24:   # an old trunk spreads where it goes into the ground
+            k = [np.interp(w * u - y, -trunk[0][:, 1], trunk[0][:, 0]) for u in (.25, 1)]
+            s.fill([[(x - w * 1.02, y + 4), (k[0] - w * .6, y - w * .25), (k[1] - w * .4, y - w), (k[1] + w * .38, y - w), (k[0] + w * .58, y - w * .25), (x + w * 1.08, y + 5), (x + w * .4, y + 2), (x - w * .1, y + 6), (x - w * .45, y + 2)]], wood[0])
         for l in [lit]:
             if l: s.stroke([q[::2] for q in l], wood[1], 1.8, .75)
         if scars: s.stroke(scars, wood[1], .8, .7)
@@ -382,7 +402,7 @@ class Scene:
             Y, g, top_c, o = s.mirror
             far = f'<use href="#far" transform="translate(0 {round(Y*(1+s.squash))})scale(1-{s.squash})"/>' if s.far else ''
             body += f'<g clip-path="url(#w)"><rect y="{Y}" width="3200" height="1800" fill="url(#wt)"/><g opacity="{o}" filter="url(#r)">{far}<use href="#land" transform="translate(0 {2*Y})scale(1-1)"/></g><rect y="{Y}" width="3200" height="{1800-Y}" fill="{g}"/></g>'
-            s.defs.append(f'<linearGradient id="wt" class="v"><stop stop-color="{top_c}"/></linearGradient><clipPath id="w"><path d="M0 {Y}H3200V1800H0z"/></clipPath><filter id="r" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".004 .07" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="A"/></filter>')
+            s.defs.append(f'<linearGradient id="wt" class="v"><stop stop-color="{top_c}"/></linearGradient><clipPath id="w"><path d="M0 {Y}H3200V1800H0z"/></clipPath><filter id="r" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".003 .042" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="18" xChannelSelector="R" yChannelSelector="A"/></filter>')
         lamps = ''.join(s.lamps)
         if moon and hasattr(s, 'waterline') and phase > .3:
             q = s.r2; l = []; w0 = s.waterline + 3
@@ -391,7 +411,7 @@ class Scene:
             lamps = f'<path d="{path(l)}" fill="none" stroke="#dbe6fb" stroke-width="2.6" opacity=".5" clip-path="url(#nw)"/>' + lamps
             s.defs.append(f'<clipPath id="nw"><path d="{s.open}"/></clipPath>')
         tones = lambda t, k=1: ' '.join(str(round(v * k * (1 + (dim - 1) * i / 5), 3)) for i, v in enumerate(t))
-        defs = ''.join(s.defs) + ('<radialGradient id="mh"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".5"/><stop offset=".2" stop-color="#cfdcff" stop-opacity=".2"/><stop offset=".55" stop-color="#cfdcff" stop-opacity=".06"/><stop offset="1" stop-color="#cfdcff" stop-opacity="0"/></radialGradient>'
+        defs = ''.join(s.defs) + ('<radialGradient id="mh">' + ''.join(f'<stop offset="{v}" stop-color="#cfdcff" stop-opacity="{round(.37 * (1 - v) ** 6 + .13 * (1 - v) ** 2, 3)}"/>' for v in (0, .06, .12, .19, .27, .37, .49, .63, .8, 1)) + '</radialGradient>'
             '<radialGradient id="lp"><stop offset="0" stop-color="#ffcf86" stop-opacity=".7"/><stop offset=".3" stop-color="#ffb05a" stop-opacity=".25"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>'
             '<filter id="k" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8 .012" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.5 0 0 0-.62"/></filter>'
             '<filter id="mw" x="-.1" y="-.5" width="1.2" height="2" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".0022 .008" numOctaves="4" seed="3"/><feDisplacementMap in="SourceGraphic" scale="150" xChannelSelector="R" yChannelSelector="G"/></filter>'

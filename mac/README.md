@@ -6,9 +6,9 @@ The moving desktop and the script that joins the desktop pictures have been run 
 
 ## The moving desktop
 
-A small app that plays the paintings behind your icons, with their mist, water and seeds. It follows light and dark mode, hangs a new place each day, the same one as Quiet West in the Claude app, or keeps one you choose, and rests when it is covered, in Low Power Mode, or when Reduce Motion is on.
+A small app that plays the paintings behind your icons, with their mist, water and seeds. It follows light and dark mode, hangs a new place each day, the same one as Quiet West in the Claude app, or keeps one you choose, and rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on. Every display gets the painting, and you can plug displays in and out while it runs.
 
-It is built on your own Mac from [one file](live-desktop.swift), which needs Apple's command line tools. macOS offers to install them the first time you run `swift`. In Terminal, in this repository's `mac` folder:
+It is built on your own Mac from [one file](live-desktop.swift), which needs Apple's command line tools. If you don't have them, run `xcode-select --install` first. In Terminal, in this repository's `mac` folder:
 
 ```
 sh install.sh
@@ -18,7 +18,7 @@ sh install.sh
 open ~/Applications/"Quiet West.app"
 ```
 
-Choose a place, or quit, from the mountain in the menu bar. **Start at Login**, in the same menu, has it start with your Mac. To update it, quit it and run `install.sh` again. To remove it, turn off **Start at Login**, quit it and delete the app.
+Choose a place, or quit, from the mountain in the menu bar. **Start at Login**, in the same menu, has it start with your Mac. If you move the app, turn that off first and on again after. To update it, run `install.sh` again. If it is running, it starts again with the new one. To remove it, turn off **Start at Login**, quit it and delete the app.
 
 It covers your desktop picture and does not change it, so the lock screen and the tint of the menu bar still come from that picture. For a close match, set the same place below.
 

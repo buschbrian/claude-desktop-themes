@@ -2,7 +2,8 @@
 import math
 import cv2
 import numpy as np
-from brush import Scene, W, H, noise, crags, ribs, downhill, carry, jag, view, hexmix, spline
+from brush import Scene, W, H, noise, crags, ribs, comb, couloirs, carry, jag, view, hexmix, spline
+import brush
 import figures as F
 
 INK = ('#3a3a38', '#77756a')
@@ -25,9 +26,9 @@ def tetons():
     rough = noise(r, 60, 34, 4) * .12 + crags(r, on, .5, 170, 5) * .34
     snow = np.clip((z - 2900) / 900, 0, 1)
     far = on & (dist > 7000)
-    t = norm(lit + rough, far) * .74 + snow * .3 - .06
+    t = comb(norm(lit + rough * .45, far) * .7 + couloirs(np.random.default_rng(4), far, dist) * np.clip((z - 2150) / 700, .25, 1) * .16 + snow * .3 - .05, far)
     far, t = jag(r, far, t, 7)
-    s.rock(far, t, ramp('#6a87ab', '#8ba3c0', '#bccbdc', '#f0dcd6', '#fdeee4', n=5), least=54, eps=1.2, soft=1.1)
+    s.rock(far, t, ramp('#6a87ab', '#8ba3c0', '#bccbdc', '#f0dcd6', '#fdeee4', n=5), least=44, eps=1.05, soft=.8)
     s.veil(505, 700, '#ecebf0', 0, .94, (.45, .3))
     s.mist([(300, 640, 460, 42, .9), (900, 610, 420, 30, .8), (1420, 640, 380, 46, .9), (1130, 622, 230, 34, .55), (600, 634, 210, 36, .5)], '#f8f4f4')
     s.layer('land')
@@ -72,9 +73,9 @@ def tetons():
 def barn(s, x, y, k):
     """A gambrel barn with a lean-to each side."""
     P = lambda *q: [(x + a * k, y + b * k) for a, b in q]
-    s.fill([P((-62, 0), (-62, -20), (-26, -36), (-26, 0))], '#94714f'); s.fill([P((26, 0), (26, -36), (62, -20), (62, 0))], '#634a3b')
+    s.fill([P((-62, 0), (-62, -20), (-26, -36), (-26, 0))], '#94714f'); s.fill([P((26, 0), (26, -36), (62, -20), (62, 0))], '#755744')
     s.fill([P((-27, 0), (-27, -40), (-17, -60), (0, -72), (17, -60), (27, -40), (27, 0))], '#9d7857')
-    s.fill([P((27, 0), (27, -40), (17, -60), (0, -72), (10, -50), (15, 0))], '#7f5f47')
+    s.fill([P((-27, -40), (-17, -60), (0, -72), (17, -60), (27, -40), (27, -34), (16, -54), (0, -65), (-16, -54), (-27, -34))], '#7f5f47')
     s.fill([P((-7, 0), (-7, -22), (9, -22), (9, 0))], '#3f322b'); s.fill([P((-4, -40), (-4, -51), (5, -51), (5, -40))], '#3f322b')
     s.stroke([P((a, -1), (a, -38 - (1 - abs(a) / 27) * 26)) for a in range(-23, 26, 4)], '#5f4636', .6, .7)
     s.stroke([P((a, -1), (a, -34 + (abs(a) - 26) * .42)) for a in list(range(-58, -28, 5)) + list(range(30, 62, 5))], '#4e3b30', .6, .7)
@@ -122,7 +123,7 @@ def monument_valley():
     s.leaves(np.array([(q, np.interp(q, x, top) + 1) for q in (300, 322, 415, 560, 905, 930, 1115, 1190, 1480, 1510, 1575)]), ('#5c7a78', '#93aa98', '#d0d6b6'), 34, 9, (2.4, 2, 1.7), .6)
     s.grass(g(110, 0, W), '#ecd3a2', .9, 13, 4); s.grass(g(60, 0, W), '#6d5a4a', .8, 11, 3)
     s.seal(1536, 838, 'M6 33V17H11V9H16V17H20V33M26 33V21H33V33')
-    s.sky_at_night = {'moon': (770, 210), 'phase': .22, 'stars': 260, 'sky': ('#0c1229', '#262a55', '#6a5f86'), 'fog': '#857f90', 'warm': .8, 'dim': .8}
+    s.sky_at_night = {'moon': (770, 210), 'phase': .22, 'stars': 260, 'sky': ('#0c1229', '#262a55', '#544d79'), 'fog': '#968fa2', 'warm': .8, 'dim': .8}
     return s
 
 def arch_mask():
@@ -182,7 +183,8 @@ def delicate_arch():
     # Rain left in the rock.
     for px, py, a, b in ((800, 846, 118, 11), (560, 872, 150, 12), (1010, 880, 84, 7)):
         th = np.linspace(0, 2 * np.pi, 44); e = 1 + .16 * np.sin(2 * th + px) + .1 * np.sin(3 * th + py) + .06 * np.sin(5 * th + a); P = lambda k, dy: np.stack([px + a * k * e * np.cos(th), py + dy + b * k * e * np.sin(th)], 1)
-        s.fill([P(1.05, .6)], '#a86f5c'); s.fill([P(1, 0)], '#a9c8df'); s.fill([P(.8, 1)], '#d3e4ee')
+        s.fill([P(1.07, 1.2)], '#8f5c50', .6); s.fill([P(1, 0)], s.gradient([(0, '#e9e4dc', 1), (.5, '#cbdbe5', 1), (1, '#a3c2da', 1)]))
+        s.stroke([P(1.02, .4)[2:21]], '#f3d9bd', .8, .7); s.stroke([[(px + a * u, py + b * v), (px + a * (u + d), py + b * v)] for u, v, d in ((-.5, .3, .34), (.1, -.25, .4), (-.1, .55, .22))], '#f4f8fa', .7, .7)
     s.layer('front')
     s.boulders([(x, 772 + r2.uniform(-3, 9), r2.uniform(5, 13)) for x in np.r_[np.linspace(936, 1040, 11), np.linspace(1156, 1366, 17)]], ('#8f5c50', '#c98a68', '#f0c79f'))
     s.shape(1088, 776, .72, F.walker('#b8402c')); s.shape(1068, 777, .68, F.walker('#e9dcc3', '#54483a', '#8396a8', stick=False), -1)
@@ -205,7 +207,8 @@ def bristlecone():
     roll = lambda q: np.roll(np.roll(q, 60, 0), 210, 1)
     f = roll(on); f[:60] = False
     l2 = roll(lit); l2[:, :210] = l2[:, 210:211]; f[:, :210] = f[:, 210:211]
-    t = norm(l2, f) * .72 + .12 + ribs(r, f, (1130, 285), 74, 3.4) * .06 + crags(r, f, .32, 100, 3) * .22 + noise(r, 30, 14, 3) * .16
+    t = norm(l2, f) * .72 + .12 + ribs(r, f, (1130, 285), 74, 3.4) * .06 + crags(r, f, .32, 100, 3) * .12 + noise(r, 30, 14, 3) * .16
+    t = comb(t + couloirs(np.random.default_rng(5), f, roll(dist), 120) * .13, f)
     f, t = jag(r, f, t, 6, 90)
     s.rock(f, t, ramp('#7a95b2', '#9db3c8', '#c4d2dc', '#e6ebe9', '#f9f6ee', n=5), least=110, eps=1.4, soft=1.3)
     s.veil(430, 760, '#e8eff0', 0, .97, (.5, .55))
@@ -228,24 +231,28 @@ def bristlecone():
     for pts, a, b in (([(300, 786), (236, 800), (170, 798), (112, 818)], 46, 5), ([(370, 786), (436, 802), (506, 806), (566, 830)], 46, 5), ([(330, 792), (300, 822), (250, 838)], 40, 5), ([(352, 794), (392, 828), (452, 842)], 36, 5)): stem(pts, a, b, T, 4)
     # Dead spires at the back, then the great fluted stems, then the one low limb that is still alive.
     tips = []
-    def snags(c, n, L, w, t=D):
-        for k in range(n):
-            i = int(len(c) * q.uniform(.45, .96)); d = c[min(i + 2, len(c) - 1)] - c[i - 2]; a = math.atan2(d[1], d[0]) + q.choice([-1, 1]) * q.uniform(.5, 1.15); l = L * q.uniform(.5, 1.1)
-            p1 = c[i] + l * .5 * np.array([math.cos(a), math.sin(a)]); a += q.normal(0, .35) - .12 * math.cos(a); stem([c[i], p1, p1 + l * .5 * np.array([math.cos(a), math.sin(a)])], w * q.uniform(.7, 1.1), 1.2, t, 1)
+    def old(line, w, t, g, spots=()):
+        """A stem and, behind it, its dead branches, which leave it low and bend back up. How far along, which side, length, width."""
+        c = spline(line, 10)
+        for f, sd, L, w_ in spots:
+            i = int((len(c) - 1) * f); d = c[min(i + 2, len(c) - 1)] - c[max(i - 2, 0)]; a = math.atan2(d[1], d[0]); pts = [c[i]]
+            for turn in (.95, .62, .3, .5): a1 = a + sd * (turn + q.normal(0, .1)); pts.append(pts[-1] + L / 4 * np.array([math.cos(a1), math.sin(a1)]))
+            stem(pts, w_, 1.2, D, 1)
+        stem(line, w, 1.6, t, g)
     def living(c, n, L, w, lo=.35):
         for k in range(n):
             i = int(len(c) * (lo + (.98 - lo) * (k + q.random() * .8) / n)); i = min(i, len(c) - 3); d = c[i + 2] - c[i - 2]; a = math.atan2(d[1], d[0]) + (-1) ** k * q.uniform(.45, 1.); l = L * q.uniform(.7, 1.15)
             p1 = c[i] + l * .5 * np.array([math.cos(a), math.sin(a)]); a = a * .75 - .25 * math.pi / 2; e = p1 + l * .5 * np.array([math.cos(a), math.sin(a)]); b_ = stem([c[i], p1, e], w, 2, T, 1)
             tips.extend([b_[j] + q.normal(0, 7, 2) for j in range(len(b_) // 3, len(b_), 3)]); tips.extend(e + q.normal(0, 15, (5, 2)))
         tips.extend(c[-1] + q.normal(0, 14, (6, 2)))
-    m = stem([(300, 760), (252, 690), (222, 610), (226, 520), (198, 440), (204, 366)], 62, 5, D, 4); snags(m, 6, 64, 11)
-    m = stem([(352, 760), (372, 640), (360, 540), (388, 440), (378, 340), (398, 262)], 74, 5, D, 5); snags(m, 7, 70, 12)
-    m = stem([(372, 770), (430, 690), (492, 640), (560, 612), (618, 560), (668, 548)], 58, 7); living(m, 8, 74, 10)
-    m = stem([(392, 720), (440, 610), (452, 520), (500, 450), (506, 380)], 46, 6); living(m, 7, 66, 9)
-    m = stem([(290, 770), (222, 716), (160, 690), (112, 630), (64, 612)], 48, 6); living(m, 6, 60, 9, .45)
-    m = stem([(322, 806), (330, 700), (300, 590), (316, 480), (288, 380), (300, 292), (286, 214)], 104, 5, T, 8); snags(m, 8, 74, 13)
-    m = stem([(362, 806), (384, 720), (352, 620), (372, 520), (350, 430), (362, 356)], 82, 6, T, 6); snags(m, 5, 56, 11)
-    m = stem([(292, 806), (276, 730), (292, 640), (264, 560), (268, 490)], 56, 5, D, 5); snags(m, 3, 48, 9)
+    old([(292, 780), (252, 700), (228, 620), (234, 540), (212, 456), (214, 392), (196, 330)], 84, D, 5, [(.46, -1, 120, 15), (.66, 1, 74, 10), (.84, -1, 44, 6)])
+    old([(364, 780), (396, 670), (386, 570), (412, 478), (408, 392), (428, 316), (424, 268)], 88, D, 5, [(.5, 1, 104, 14), (.7, -1, 70, 9), (.86, 1, 40, 6)])
+    m = stem([(372, 770), (430, 690), (492, 640), (560, 612), (618, 560), (668, 548)], 62, 7); living(m, 8, 74, 10)
+    m = stem([(392, 740), (440, 620), (452, 520), (500, 450), (506, 380)], 54, 6); living(m, 7, 66, 9)
+    m = stem([(290, 770), (222, 716), (160, 690), (112, 630), (64, 612)], 52, 6); living(m, 6, 60, 9, .45)
+    old([(334, 812), (344, 716), (318, 612), (328, 512), (306, 404), (312, 312), (296, 238), (300, 180)], 156, T, 9, [(.52, 1, 176, 30), (.6, -1, 130, 17), (.78, -1, 84, 10), (.86, 1, 50, 7)])
+    old([(388, 814), (396, 740), (376, 670), (368, 600), (350, 520), (336, 440)], 84, T, 5)   # two old roots of the trunk, wound up into it
+    old([(268, 814), (262, 750), (284, 676), (294, 600), (308, 520)], 70, D, 5)
     tips = np.array(tips)
     s.leaves(tips, ('#35584f', '#648a70', '#b4c592'), 46, 15, (2.4, 2, 1.6), .72, spacing=.85)
     s.dab(tips[q.choice(len(tips), 22)] + q.normal(0, 6, (22, 2)), '#7d5a3c', 2.4)
@@ -269,10 +276,11 @@ def rainier():
     s.layer('far')
     f = on & (dist > 3300)
     ice = np.clip((z - 2000) / 900, 0, 1)
-    t = cv2.GaussianBlur(norm(lit, f, 6, 97).astype('f4'), (0, 0), 3) * .72 + ice * .3 - .06 + ribs(r, f, (1120, 190), 70, 3.) * .05
-    f, t = carry(r, f, t)
-    t = downhill(t, f, (1130, 150), 9, .72)
-    s.rock(f, t, ramp('#5f80a6', '#86a2c1', '#b9cadb', '#eeeae8', '#fff6ea', n=6), least=34, eps=.95, soft=1.3)
+    # What the light finds in the survey itself: cleavers of rock standing out of the ice, and the ice drawn down between them.
+    q = cv2.GaussianBlur(np.where(f, lit, 0).astype('f4'), (0, 0), .8); wide = cv2.GaussianBlur(q, (0, 0), 22) / np.maximum(cv2.GaussianBlur(f.astype('f4'), (0, 0), 22), .05)
+    t = norm((q - wide) + .5 * lit, f, 3, 97) * .86 + ice * .24 - .12
+    f, t = carry(r, f, comb(t, f))
+    s.rock(f, t, ramp('#5f80a6', '#86a2c1', '#b9cadb', '#eeeae8', '#fff6ea', n=6), least=26, eps=.85, soft=.8)
     s.veil(500, 690, '#eceef1', 0, .93, (.45, .4))
     s.mist([(300, 600, 420, 34, .9), (820, 590, 420, 26, .75), (1390, 600, 360, 34, .85), (1090, 600, 230, 34, .5)], '#f8f7f5')
     s.layer('land')
@@ -316,7 +324,7 @@ def zion():
     s.layer('land')
     n2 = near & (yy < 760)
     t = cv2.GaussianBlur(norm(lit, near) * .56 + .2 + streak * .2 + strata * .24 + noise(r, 50, 40, 3) * .08, (0, 0), 1.1)
-    s.rock(n2, t, ramp('#745866', '#9c6c66', '#c48f78', '#e8bd9b', n=5), least=60, eps=1.1)
+    s.rock(n2, t, ramp('#745866', '#9c6c66', '#c48f78', '#e8bd9b', n=5), least=76, eps=1.15)
     s.veil(330, 704, '#efe8e1', 0, .93, (.55, .3))
     s.mist([(330, 640, 330, 44, .75), (660, 660, 300, 38, .8)], '#f7f4ef')
     tips = np.array([(x + r.normal(0, 13), 704 - r.uniform(4, 44) * k) for x, k in zip(np.linspace(-20, W + 20, 56), r.uniform(.5, 1.3, 56)) for _ in range(6)])
@@ -349,7 +357,7 @@ def golden_gate():
     yy, xx = np.mgrid[0:H, 0:W]
     def hills(seed, base, amp, k, ramp_, least=30, tilt=0):
         q = np.random.default_rng(seed); n = noise(q, k, 2, 5)[450]; c = base - amp * (n + .55) + tilt * (np.arange(W) - 800) / 800
-        m = yy > c; t = .55 + crags(q, m, .8, 90, 5) * .5 + noise(q, 30, 24, 4) * .2 - (yy - c) / 420
+        m = yy > c; t = .55 + crags(q, m, .8, 90, 5) * .16 + couloirs(q, m, 1000 + n * 260 + yy, 60, 40) * .2 + noise(q, 30, 24, 4) * .2 - (yy - c) / 420
         s.rock(m, t, ramp_, least, 1, .9)
     hills(3, 640, 70, 5, ramp('#9db3c6', '#b9cad6', '#d8e2e6', n=4), 40, 30)
     s.veil(560, 700, '#e8eef0', 0, .95); s.mist([(420, 640, 480, 30, .8), (1180, 660, 420, 26, .8)], '#f4f7f7')
@@ -374,7 +382,7 @@ def golden_gate():
             s.stroke([[P(x, deck(x) - (0 if i % 2 else 8), zz) for i, x in enumerate(np.arange(-343, 1623, 9))]], dark, .7, .8); s.stroke([[P(x, deck(x) + .5, zz) for x in xs]], lit_, 1.1)
             for X in (0, 1280): tower(s, P, X, zz, red, lit_)
     for X in (0, 1280):   # struts between the two legs of each tower
-        for lo, hi in ((222, 211), (190, 180), (156, 146), (120, 108), (60, 50), (30, 22)): s.fill([[P(X, lo, 0), P(X, lo, 27), P(X, hi, 27), P(X, hi, 0)]], red if lo > 67 else dark)
+        for lo, hi in STRUTS: s.fill([[P(X, lo, 0), P(X, lo, 27), P(X, hi, 27), P(X, hi, 0)]], red if lo > 67 else dark)
     s.veil(650, 800, '#e6eef0', 0, .86, (.5, .4))
     s.mist([(400, 748, 340, 46, .85), (790, 744, 260, 34, .7), (1250, 752, 330, 44, .85), (1550, 716, 200, 40, .7), (600, 690, 180, 34, .45)], '#f8fafa')
     s.water(792, '#d5e2e4', '#86adbc', .62, open='M0 1584H3200V1800H790L640 1700L560 1584z')
@@ -390,13 +398,22 @@ def golden_gate():
     s.dab(np.stack([r.normal(180, 60, 120), 806 + np.abs(r.normal(0, 16, 120))], 1), '#e0913a', 2.6)
     s.birds(620, 300, 8, '#5f7285'); s.birds(860, 600, 4, '#7d8f9d', 5)
     s.seal(1536, 838, 'M12 36V8M26 36V8M12 14H26M12 24H26M4 20C8 18 10 14 12 8M26 8C28 14 30 18 34 20')
-    s.sky_at_night = {'moon': (790, 170), 'sky': ('#0a1a2e', '#1c3c58', '#4d7389'), 'fog': '#8594a0'}
+    s.sky_at_night = {'moon': (790, 170), 'sky': ('#0a1a2e', '#1c3c58', '#40647b'), 'fog': '#909faa'}
+    # Floodlights stand on the deck and fade up the towers.
+    s.defs.append('<linearGradient id="tl" x2="0" y2="1"><stop offset="0" stop-color="#b4553f" stop-opacity=".3"/><stop offset="1" stop-color="#e0704a" stop-opacity=".8"/></linearGradient>')
+    for X, foot in ((0, 116), (1280, 72)):
+        q = [[P(X - w, max(lo, foot), z), P(X - w, hi, z), P(X + w, hi, z), P(X + w, max(lo, foot), z)] for z in (27, 0) for lo, hi, w in LEG if hi > foot] + [[P(X, lo, 0), P(X, lo, 27), P(X, hi, 27), P(X, hi, 0)] for lo, hi in STRUTS if hi > foot]
+        s.lamps.append(f'<path d="{brush.path(q, True)}" fill="url(#tl)"/>')
+    a, b = P(1280, 0, 0)[0], P(1280, 0, 27)[0]; s.lamps.append(f'<path d="{brush.path([[(c - k, y), (c + k, y)] for y, c, k in zip(np.arange(812, 896, 4.2), s.r2.choice([a, b], 20) + s.r2.normal(0, 3, 20), s.r2.uniform(3, 11, 20))])}" fill="none" stroke="#d8694a" stroke-width="2.6" opacity=".4" clip-path="url(#nw)"/>')
     s.bulbs([P(X, 229, z) for X in (0, 1280) for z in (0, 27)], 8, '#ff7a5c'); s.bulbs([q for q in (P(x, deck(x) + 6) for x in np.r_[np.arange(80, 1330, 46), np.arange(1330, 1600, 16)]) if 516 < q[0] < W and not 1028 < q[0] < 1092], 6, streak=True)
     return s
 
+LEG = (0, 67, 9.5), (67, 116, 8), (116, 152, 7), (152, 186, 6), (186, 227, 5)   # metres above the water, and half the width
+STRUTS = (222, 211), (190, 180), (156, 146), (120, 108), (60, 50), (30, 22)
+
 def tower(s, P, X, z, body, edge):
     """One leg: it steps in as it climbs, as the real ones do."""
-    for lo, hi, w in ((0, 67, 9.5), (67, 116, 8), (116, 152, 7), (152, 186, 6), (186, 227, 5)):
+    for lo, hi, w in LEG:
         s.fill([[P(X - w, lo, z), P(X - w, hi, z), P(X + w, hi, z), P(X + w, lo, z)]], body)
         s.fill([[P(X - w, lo, z), P(X - w, hi, z), P(X - w * .35, hi, z), P(X - w * .35, lo, z)]], edge)
 
