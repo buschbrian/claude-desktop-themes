@@ -23,11 +23,11 @@ The pictures on this page follow your browser's light or dark setting. They are 
 
 ## The same places elsewhere
 
-**VS Code.** A day and a night theme for each place, sixteen in all, and, if you are willing to change VS Code's own files, the moving painting behind your code. [How to install them](vscode/README.md)
+**VS Code.** A day and a night theme for each place, sixteen in all, and, if you are willing to change VS Code's own files, the moving painting behind your code. In the Claude panel, Quiet West's `/west` opens a still painting beside the chat. [How to install them](vscode/README.md)
 
 ![The paintings behind code in VS Code](pictures/vscode-background.jpg)
 
-**Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal and iTerm. [More about them](mac/README.md)
+**Mac.** A moving desktop that follows light and dark mode, still desktop pictures, and colors for Terminal, iTerm and Ghostty. [More about them](mac/README.md)
 
 **Anywhere else.** `live/quiet-west.html` plays every place in a browser, or in any program that can use a web page as a background. The arrow keys turn to the next one.
 
@@ -83,7 +83,7 @@ Then start a new local session in the desktop app's Code tab.
 
 | Look | Type this in the chat | What happens |
 | --- | --- | --- |
-| Quiet West | `/west` | Lists the paintings |
+| Quiet West | `/west` | Opens the painting beside the chat, with a button for each place |
 | | `/west zion` | Hangs one and keeps it |
 | | `/west next` | Moves to the next one and keeps it |
 | | `/west daily` | Goes back to a new one each day |
