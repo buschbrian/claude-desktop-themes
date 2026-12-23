@@ -3,6 +3,7 @@
 // Each screen gets a window at the desktop's own level that shows live/quiet-west.html. It follows light and
 // dark mode, and rests when it is covered, in Low Power Mode, or when Reduce Motion is on.
 import AppKit
+import ServiceManagement
 import WebKit
 
 @MainActor final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate {
@@ -94,7 +95,17 @@ import WebKit
         menu.addItem(.separator())
         for place in places where place.count == 2 { add(place[1], #selector(choose), place[0]) }
         menu.addItem(.separator())
+        if #available(macOS 13, *) {
+            add("Start at Login", #selector(startAtLogin))
+            menu.items.last?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
         add("Quit Quiet West", #selector(quit))
+    }
+    @available(macOS 13, *) @objc func startAtLogin() {
+        let me = SMAppService.mainApp
+        do { if me.status == .enabled { try me.unregister() } else { try me.register() } } catch { print(error) }
+        // macOS can hold it back until the person allows it there.
+        if me.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
     @objc func choose(_ row: NSMenuItem) {
         kept = row.representedObject as? String ?? ""
