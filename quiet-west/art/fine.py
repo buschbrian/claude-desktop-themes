@@ -17,7 +17,7 @@ def main():
         s = f(); svg = s.svg(**getattr(s, 'sky_at_night', {}))
         a, b = 'viewBox="0 0 3200 1800"', 'viewBox="40 0 2880 1800"' if s.name == 'zion' else 'viewBox="0 -200 3200 2000"'
         assert a in svg; svg = svg.replace(a, b, 1)
-        if s.name == 'zion': assert 'translate(3072 1676)' in svg; svg = svg.replace('translate(3072 1676)', 'translate(2792 1676)')
+        if s.name == 'zion': assert 'translate(3008 1676)' in svg; svg = svg.replace('translate(3008 1676)', 'translate(2728 1676)')
         m = re.search(r'@media \(prefers-color-scheme:dark\)\{((?:[^{}]*\{[^{}]*\})*)\}', svg)
         for name, css in (('day', ''), ('night', m[1])): (out / f'{s.name}-{name}.svg').write_text(svg.replace(m[0], css), encoding='utf8')
         print(s.name, len(svg))

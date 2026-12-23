@@ -231,12 +231,13 @@ class Scene:
         n = np.stack([-d[:, 1], d[:, 0]], 1); w = np.linspace(w0, w1, len(pts))[:, None] / 2
         r = (1 + rough[:, None]) if rough is not None else 1
         return np.vstack([pts + n * w * r, (pts - n * w * r)[::-1]])
-    def tree(s, x, y, length, w, a=-90, levels=5, spread=38, gnarl=.09, up=.05, shrink=.74, kids=(2, 3), wood=('#3b3a37', '#6f6d63'), twig='#55554e', first=None, bark=True, tipw=1.):
+    def tree(s, x, y, length, w, a=-90, levels=5, spread=38, gnarl=.09, up=.05, shrink=.74, kids=(2, 3), wood=('#3b3a37', '#6f6d63'), twig='#55554e', first=None, bark=True, tipw=1., clear=None):
         """Grow a tree and return where its leaves go. Limbs taper, wander and lean for the light."""
         s.floor = y - length * .35
         big, lit, twigs, tips, scars, trunk = [], [], {1: [], 2: []}, [], [], []
         def grow(p, a, L, w, lv, first=None):
             pts, end = s.limb(p, a, L, gnarl, up)
+            if clear is not None and trunk: k = np.maximum(pts[:, 1] - (y - clear), 0); pts[:, 1] -= k * .9; end = -abs(math.atan2(math.sin(end), math.cos(end))) if k[-1] else end   # a limb that reaches the ground runs along it
             w1 = max(w * (.62 if lv > 1 else .5), .5)
             if not trunk: trunk.append(pts)
             if w > 2.6:
@@ -285,23 +286,31 @@ class Scene:
         tips = tips[np.unique(cell, axis=0, return_index=True)[1]]
         for x, y in tips[np.argsort(tips[:, 1])]:
             s.add(f'<use href="#{s.rng.choice(ks)}" x="{round(x*2)}" y="{round(y*2)}"/>')
-    def firs(s, spots, dark, mid, light, kinds=3, far=False):
-        """Tall conifers. A few are drawn and then planted many times."""
+    def firs(s, spots, dark, mid, light, kinds=3, far=False, wild=False):
+        """Tall conifers. A few are drawn and then planted many times. `wild` ones have had a hard life: they lean, droop, and lose boughs and tops."""
         ks = []
         for _ in range(kinds):
             i = s.ident(); ks.append(i); a, b, c = [], [], []
             hh = 200; y = 7.; q = s.r2
-            a.append([(0, -9), (-1.6, 8), (-4, hh), (4, hh), (1.6, 8)])
+            bow = q.uniform(-15, 15) if wild else 0; full = q.uniform(.62, 1.25, 2) if wild else (1, 1); swell = q.uniform(0, 6, 2); gap = q.uniform(.25, .8, 2); snag = wild and _ % 3 == 2
+            lean = lambda p: [(u + bow * (1 - min(max(v, 0) / hh, 1)) ** 1.6, v) for u, v in p]
+            if snag: y = 34.
+            a.append(lean([(0, 12 if snag else -9), (-1.6, 24 if snag else 8), (-2.8, hh * .5), (-4, hh), (4, hh), (2.8, hh * .5), (1.6, 20 if snag else 8)]))
             while y < hh * .95:
                 w = 2.5 + (y / hh) ** .8 * 27
                 for sg in (-1, 1):
                     if q.random() < .07: continue   # a bough lost to snow
-                    ww = w * q.uniform(.62, 1.12); dr = ww * q.uniform(.42, .66); t = 1.4 + ww * .13; y1 = y + q.uniform(-1.5, 1.5)
+                    side = (sg + 1) // 2
+                    if wild and (abs(y / hh - gap[side]) < .035 or q.random() < .06): continue
+                    ww = w * q.uniform(.62, 1.12); dr = ww * q.uniform(.42, .66)
+                    if wild: ww = max(ww, 7 if snag else 0) * full[side] * (1 + .26 * math.sin(y / 17 + swell[side])); dr = ww * q.uniform(.5, .98)
+                    t = 1.4 + ww * .13; y1 = y + q.uniform(-1.5, 1.5)
                     f = [(sg * -1.5, y1 - 4), (sg * ww * .5, y1 + dr * .3), (sg * ww, y1 + dr), (sg * ww * .8, y1 + dr + t * .5), (sg * ww * .5, y1 + dr * .7 + t * 1.5), (sg * ww * .2, y1 + dr * .6 + t), (sg * -1.5, y1 + t * 1.6)]
+                    if wild: f[2] = (f[2][0] * .97, f[2][1] + ww * .1); f = lean(f)
                     a.append(f[::-sg])   # both sides wound the same way, or they would cut holes where they meet
                     if far: continue     # in the mist only the outline tells
-                    if ww > 5: b.append([(sg * 1.5, y1 - 2), (sg * ww * .5, y1 + dr * .32), (sg * ww * .92, y1 + dr * .95), (sg * ww * .48, y1 + dr * .55 + t * .4)])
-                    if ww > 6 and (sg < 0 or q.random() < .4): c.append([(sg * ww * .22, y1 + dr * .06), (sg * ww * .56, y1 + dr * .4), (sg * ww * .9, y1 + dr * .9)])
+                    if ww > 5: b.append(lean([(sg * 1.5, y1 - 2), (sg * ww * .5, y1 + dr * .32), (sg * ww * .92, y1 + dr * .95), (sg * ww * .48, y1 + dr * .55 + t * .4)]))
+                    if ww > 6 and (sg < 0 or q.random() < .4): c.append(lean([(sg * ww * .22, y1 + dr * .06), (sg * ww * .56, y1 + dr * .4), (sg * ww * .9, y1 + dr * .9)]))
                 y += q.uniform(4.2, 6.6) + y * .014
             s.defs.append(f'<path id="{i}" d="{path(a, True)}" fill="{dark}"/>' if far else f'<g id="{i}" class="f"><path d="{path(a, True)}" fill="{dark}"/><path d="{path(b, True)}" fill="{mid}"/><path d="{path(c)}" fill="none" stroke="{light}" stroke-width="1.8"/></g>')
         for x, y, h in sorted(spots, key=lambda q: q[1]):
@@ -363,6 +372,9 @@ class Scene:
             f = -.85 + 1.7 * (k + .5) / grain; i0 = s.r2.integers(0, max(n // 4, 1)); i1 = s.r2.integers(n * 2 // 3, n)
             lines[k % 2].append(side(np.clip(f + twist * np.sin(u * 5 + f) * .3, -.95, .95))[i0:i1:2])
         s.stroke([l for l in lines[0] if len(l) > 1], tones[0], 1.3, .8); s.stroke([l for l in lines[1] if len(l) > 1], tones[3], 1.3, .8)
+        if getattr(s, 'silver', False) and w0 > 40:   # by night only: moonlight along the right-hand ridges
+            for k, o, wd in ((-.86, .8, 2.2), (-.52, .5, 1.5), (-.1, .32, 1.1)):
+                e = side(np.clip(k + .1 * np.sin(u * 8 + k * 9), -.93, .93)); s.stroke([e[i:j] for i, j in ((n // 10, n * 4 // 10), (n * 9 // 20, n * 7 // 10), (n * 3 // 4, n)) if j - i > 1], '#ffffff', wd, o, ' class="n"')
         return c
     def lamp(s, polys, r=26, color='#ffc56e', water=True):
         """A window or doorway that is only lit in the dark, and what the water makes of it."""
