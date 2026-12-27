@@ -12,10 +12,12 @@ A small app that plays the paintings behind your icons. It is drawn with Metal, 
 - **Monument Valley:** blowing dust and circling hawks by day, far lightning by night
 - **Delicate Arch:** a little dust, birds, and falling stars under the Milky Way
 - **Bristlecone pine:** snowfall
-- **Mount Rainier:** sun rays and seeds by day, northern lights by night
+- **Mount Rainier:** a whole day in twelve minutes, described below
 - **Zion:** falling cottonwood leaves
 - **Golden Gate:** gulls by day, cars crossing by night
 - **Dust & Starlight:** keeps still, apart from its stars
+
+Mount Rainier is drawn in a newer way, with no picture behind it. The mountain is its real shape, from public USGS elevation, so as the sun crosses the sky its light and shadows cross the real ridges and glaciers. Mist lies in the valleys, a cap of cloud comes and goes over the summit, the lake reflects whatever is above it, and the wind moves every bough and blade of grass. Someone walks the shore by day. By night there is a moon, the stars turn about the pole, and a tent is lit by the water. In light mode it is always between first light and dusk, and in dark mode always night.
 
 It follows light and dark mode and turns to a new place every five minutes. It rests when a window fills the screen. In Low Power Mode, or when Reduce Motion is on, the scenes still change but hold still. Every display gets the painting, and you can plug displays in and out while it runs.
 
@@ -70,4 +72,4 @@ theme = light:Quiet West Zion Day,dark:Quiet West Zion Night
 
 ## Change them
 
-`python colors/build.py` writes the Terminal, iTerm and Ghostty files. `python quiet-west/art/wallpapers.py <folder>` makes the desktop pictures, and `python live/build.py` the page the moving desktop plays.
+`python colors/build.py` writes the Terminal, iTerm and Ghostty files. `python quiet-west/art/wallpapers.py <folder>` makes the desktop pictures, and `python live/build.py` the page the moving desktop plays. [relief.py](art/relief.py) gets the elevation for Mount Rainier and works out its slopes and shadows. Its first lines say how to run it.

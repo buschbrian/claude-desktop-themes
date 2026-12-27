@@ -24,7 +24,7 @@ struct Life {
         case "monument-valley": l.first = (4, 420); l.birds = 2; l.size = 15; l.circling = true; l.fly = 210; l.rays = 0.8; l.storm = 0.75
         case "delicate-arch": l.first = (4, 200); l.birds = 11; l.size = 6; l.fly = 300; l.stars = 18
         case "bristlecone": l.first = (3, 900); l.birds = 5; l.fly = 170; l.plume = 1; l.stars = 24
-        case "rainier": l.rings = 4; l.plume = 0.9; l.rays = 0.6; l.aurora = 1; if !night { l.first = (1, 90); l.birds = 7; l.fly = 250 }
+        case "rainier": l.rings = 4; l.plume = 0.9; l.rays = 0.6; l.aurora = 1; if !night { l.first = (1, 45); l.birds = 7; l.fly = 250 }
         case "zion": l.rings = 3; l.first = (2, night ? 26 : 60); l.second = (1, night ? 0 : 40); l.birds = 2; l.size = 13; l.circling = true; l.fly = 190; l.rays = 1
         case "golden-gate": l.birds = 9; l.size = 10; l.fly = 330; l.rays = 0.9; l.cars = 34; l.shade = 0.1
         default: l.stars = 11; l.shade = 0
@@ -37,7 +37,7 @@ struct Life {
 final class Scene {
     static let layers = ["sky", "back", "mist", "front", "guide"]
     let about: Painting, life: Life, textures: [MTLTexture], bits: MTLBuffer?, count: Int
-    var time: Float = 0, rings = [SIMD4<Float>](repeating: .zero, count: 8), nextRing = 1.0, turn = 0, seed: UInt64
+    var time: Float = 0, vista: Vista?, rings = [SIMD4<Float>](repeating: .zero, count: 8), nextRing = 1.0, turn = 0, seed: UInt64
 
     init(_ painting: Painting, textures: [MTLTexture], device: MTLDevice, seed: UInt64) {
         self.textures = textures; self.seed = seed
@@ -46,7 +46,7 @@ final class Scene {
         var about = painting; about.layers = [:]; self.about = about
     }
     /// The same painting with its clock at the start.
-    init(again old: Scene) { about = old.about; life = old.life; textures = old.textures; bits = old.bits; count = old.count; seed = old.seed &+ 1 }
+    init(again old: Scene) { vista = old.vista; about = old.about; life = old.life; textures = old.textures; bits = old.bits; count = old.count; seed = old.seed &+ 1 }
 
     func chance() -> Float { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Float(seed >> 40) / Float(1 << 24) }
 
@@ -76,7 +76,7 @@ final class Scene {
         u.rings = (rings[0], rings[1], rings[2], rings[3], rings[4], rings[5], rings[6], rings[7])
         return u
     }
-    private lazy var seed0 = seed
+    fileprivate(set) lazy var seed0 = seed
 }
 
 @MainActor final class Stage: NSObject, MTKViewDelegate {
@@ -85,10 +85,16 @@ final class Scene {
     let paint, bit, bird, car, glass: MTLRenderPipelineState, drift: MTLComputePipelineState
     var now: Scene?, before: Scene?, shown: Float = 1, last: CFTimeInterval = 0, step: Float = 0
 
-    init(shader: URL) throws {
+    private let library: MTLLibrary
+    private var vistas: [String: Vista] = [:]
+
+    func part(_ name: String) throws -> MTLFunction { guard let f = library.makeFunction(name: name) else { throw Trouble("No \(name) in the shader") }; return f }
+
+    init(shaders: [URL]) throws {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { throw Trouble("This Mac has no Metal") }
         self.device = device; self.queue = queue
-        let library = try device.makeLibrary(source: String(contentsOf: shader, encoding: .utf8), options: nil)
+        let library = try device.makeLibrary(source: shaders.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n"), options: nil)
+        self.library = library
         func part(_ name: String) throws -> MTLFunction { guard let f = library.makeFunction(name: name) else { throw Trouble("No \(name) in the shader") }; return f }
         func pipe(_ from: String, _ to: String) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
@@ -119,7 +125,11 @@ final class Scene {
 
     /// How a painting lies on a screen, as live/player.js has it: the whole size, and how much is off the left and the top.
     nonisolated static func lie(_ p: Painting, _ size: CGSize) -> (W: Double, H: Double, left: Double, top: Double) {
-        let w = Double(size.width), h = Double(size.height), high = Double(p.high), k = max(w / 1600, h / high), W = max(w, (1600 * k - 0.01).rounded(.up)), H = max(h, (high * k - 0.01).rounded(.up))
+        let w = Double(size.width), h = Double(size.height), high = Double(p.high)
+        if p.live {   // keeps the summit and the water, whatever the shape of the screen
+            let k = max(w / 1600, h / high), lost = high * k - h; return (1600 * k, high * k, ((1600 * k - w) * 0.6).rounded(), min(lost * 0.7, 130 * k).rounded())
+        }
+        let k = max(w / 1600, h / high), W = max(w, (1600 * k - 0.01).rounded(.up)), H = max(h, (high * k - 0.01).rounded(.up))
         func lean(_ full: Double, _ part: Double, _ at: Double) -> Double {
             let lost = full - part, to = min(max(full * at - part / 2, 0), lost), pull = min(1, 2 * lost / full)
             return (lost / 2 + (to - lost / 2) * pull * pull).rounded()
@@ -138,13 +148,16 @@ final class Scene {
               let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), let data = c.data else { throw Trouble("No room for a painting") }
         c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: data, bytesPerRow: w * 4)
-        if mips, let buffer = queue.makeCommandBuffer(), let blit = buffer.makeBlitCommandEncoder() { blit.generateMipmaps(for: t); blit.endEncoding(); buffer.commit() }
+        if mips { blur(t) }
         return t
     }
+    /// Fills in the smaller, softer copies of a picture.
+    func blur(_ t: MTLTexture) { if let buffer = queue.makeCommandBuffer(), let blit = buffer.makeBlitCommandEncoder() { blit.generateMipmaps(for: t); blit.endEncoding(); buffer.commit() } }
 
     func show(_ painting: Painting, seed: UInt64, moving: Bool) throws {
         let textures = try Scene.layers.map { key in try painting.layers[key].map { try texture($0, mips: key == "guide") } ?? blank[key == "guide" ? 1 : 0] }
         let next = Scene(painting, textures: textures, device: device, seed: seed)
+        if painting.live { if vistas[painting.name] == nil { vistas[painting.name] = try Vista(painting.name, stage: self) }; next.vista = vistas[painting.name] }
         let same = now?.about.name == painting.name && now?.about.night == painting.night
         if same, let now { next.time = now.time }   // the same place at a new size
         turnTo(next, fading: moving && !same)
@@ -172,13 +185,16 @@ final class Scene {
             }
             work.endEncoding()
         }
+        var live: [ObjectIdentifier: (MTLTexture, Air)] = [:]
+        for (scene, look) in scenes { if let vista = scene.vista { let air = vista.air(look, size, time: Double(scene.time), seed: scene.seed0); if let whole = vista.paint(buffer, look, air, size, noise: noise) { live[ObjectIdentifier(scene)] = (whole, air) } } }
         guard let pen = buffer.makeRenderCommandEncoder(descriptor: target) else { return }
         var screen = SIMD2(Float(size.width), Float(size.height))
         for (scene, look) in scenes {
             var look = look
             pen.setVertexBytes(&look, length: MemoryLayout<Look>.stride, index: 0); pen.setFragmentBytes(&look, length: MemoryLayout<Look>.stride, index: 0); pen.setVertexBytes(&screen, length: 8, index: 2)
-            pen.setRenderPipelineState(paint); pen.setFragmentTextures(scene.textures + [noise], range: 0..<6)
-            pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            pen.setFragmentTextures(scene.textures + [noise], range: 0..<6)
+            if let (whole, air) = live[ObjectIdentifier(scene)] { scene.vista?.lay(pen, whole, air) }
+            else { pen.setRenderPipelineState(paint); pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
             func each(_ pipe: MTLRenderPipelineState, _ count: Int) { pen.setRenderPipelineState(pipe); pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count) }
             if scene.life.cars > 0, scene.about.night, let road = scene.road {
                 pen.setVertexBytes(road, length: road.count * 8, index: 3); var count = Int32(road.count); pen.setVertexBytes(&count, length: 4, index: 4)
@@ -210,7 +226,8 @@ final class Scene {
         guard let t = device.makeTexture(descriptor: d) else { throw Trouble("No room for a picture") }
         let target = MTLRenderPassDescriptor()
         target.colorAttachments[0].texture = t; target.colorAttachments[0].loadAction = .clear; target.colorAttachments[0].storeAction = .store
-        let frames = max(1, Int(seconds * 30)); var spent = 0.0
+        let frames = max(1, Int(min(seconds, 40) * 30)); var spent = 0.0
+        now?.time = Float(max(0, seconds - 40))
         for n in 0..<frames {
             guard let buffer = queue.makeCommandBuffer() else { throw Trouble("Metal stopped") }
             advance(1 / 30)
