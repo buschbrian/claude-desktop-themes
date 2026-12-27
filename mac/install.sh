@@ -39,5 +39,6 @@ mv "$app" "$target"
 echo "Built $target"
 if [ -n "$running" ]; then
   while kill -0 $running 2>/dev/null; do sleep 0.2; done
-  open "$target"
+  # macOS can take a moment to notice that the old one is gone.
+  for wait in 1 2 4; do sleep $wait; open "$target" 2>/dev/null && break; done
 fi
