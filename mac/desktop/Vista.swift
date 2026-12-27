@@ -37,7 +37,7 @@ enum Place: Int32 {
     /// Where the near bank meets the water. The shader has the same.
     func bank(_ x: Float) -> Float {
         if self == .zion { return 905 }
-        if self == .tetons { return 972 + 8 * sin(x / 211 + 2) + 5 * sin(x / 83) - 74 * exp(-pow((x - 20) / 300, 2)) - 64 * exp(-pow((x - 1500) / 330, 2)) }
+        if self == .tetons { return 992 + 8 * sin(x / 211 + 2) + 5 * sin(x / 83) - 74 * exp(-pow((x - 20) / 300, 2)) - 64 * exp(-pow((x - 1500) / 330, 2)) }
         return 962 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2))
     }
 
@@ -108,9 +108,9 @@ enum Place: Int32 {
         var dice = Dice(seed: 59), stand: [Int: [Fir]] = [:], close: [Int: [Fir]] = [:]
         var grown = (0..<9).map { Vista.grow(&dice, full: $0 < 5 ? 1 : $0 < 6 ? 0.25 : 0.42, bare: $0 == 5) }   // five for near by, a dead one, three plainer ones for far off
         if place == .tetons {
-            Vista.park(&dice, &grown, &stand, &close, bank: place.bank)
+            Vista.park(&dice, &grown, &stand, &close, bank: place.bank); try Vista.slopes(&dice, &grown, &stand, folder.appendingPathComponent(name), facts, aspens: true)
         } else if place == .zion {
-            Vista.grove(&dice, &grown, &stand, &close); try Vista.junipers(&dice, &grown, &stand, folder.appendingPathComponent(name), facts)
+            Vista.grove(&dice, &grown, &stand, &close); try Vista.slopes(&dice, &grown, &stand, folder.appendingPathComponent(name), facts, aspens: false)
         } else {
         for row in 0..<3 {   // the far shore, in ranks, the farthest lost in mist
             for _ in 0..<[250, 210, 130][row] {
@@ -134,7 +134,7 @@ enum Place: Int32 {
         var rubble = Vista.rubble(&dice, place)
         if place == .tetons {
             rubble += Vista.fence(&dice, from: 1010, to: 1640, step: 74, high: 46) { place.bank($0) + 13 }
-            let far = Vista.fence(&dice, from: 905, to: 1056, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.fence(&dice, from: 1262, to: 1400, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.corral(&dice); beyond = (try buffer(far), far.count)
+            let far = Vista.fence(&dice, from: 905, to: 1056, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.fence(&dice, from: 1388, to: 1500, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.corral(&dice); beyond = (try buffer(far), far.count)
         } else { beyond = nil }
         stones = (try buffer(rubble), rubble.count)
     }
@@ -204,29 +204,42 @@ enum Place: Int32 {
             let (middle, half) = stream(y); if abs(x - middle) < half * 1.12 + 5 { return }
             if y < 719 { stand[kind, default: []].append(one) } else { close[kind, default: []].append(one) }
         }
-        for row in 0..<4 { for _ in 0..<[110, 90, 60, 44][row] {
-            let x = dice.roll(-20, 1620), gap = exp(-pow((x - 815) / Float(26 + row * 12), 2)); if dice.roll() < gap * 1.4 { continue }
-            put(x, [Float(700), 703, 707, 712][row] + dice.roll(-1.5, 1.5), [Float(26), 34, 46, 60][row] * dice.roll(0.55, 1.3), 13 + Int(dice.roll(0, 2.99)), mist: [Float(0.4), 0.28, 0.16, 0.08][row])
+        for row in 0..<4 { for _ in 0..<[190, 160, 100, 60][row] {
+            let x = dice.roll(-20, 1620), gap = exp(-pow((x - 815) / Float(26 + row * 12), 2)); let copse = sin(x * 0.0121 + Float(row) * 1.3) + 0.7 * sin(x * 0.031 + Float(row)); if dice.roll() < gap * 1.4 || dice.roll() > 0.55 + 0.4 * copse { continue }
+            put(x, [Float(700), 703, 707, 712][row] + dice.roll(-1.5, 1.5), [Float(26), 34, 46, 60][row] * dice.roll(0.4, 1.0) * (1.2 + 0.25 * copse), 13 + Int(dice.roll(0, 2.99)), mist: [Float(0.4), 0.28, 0.16, 0.08][row])
         } }
         for (x, y, tall, kind) in [(596, 722, 92, 11), (540, 727, 116, 10), (668, 721, 74, 12), (470, 734, 138, 12), (956, 721, 88, 10), (1012, 726, 112, 12), (1082, 732, 140, 11), (398, 746, 176, 10), (1168, 742, 178, 10), (300, 764, 236, 11), (1282, 760, 232, 12), (182, 792, 330, 12), (40, 838, 420, 10), (1236, 728, 118, 11), (1352, 738, 150, 10), (1404, 778, 288, 12), (1118, 722, 84, 12), (886, 721, 70, 11), (424, 724, 96, 10), (350, 732, 128, 12), (244, 740, 160, 11), (110, 752, 214, 10), (1470, 748, 190, 11)] as [(Float, Float, Float, Int)] { put(x, y, tall * dice.roll(0.92, 1.08), kind) }
         for _ in 0..<3 { grown.append(bush(&dice, 620)) }   // 16 to 18
+        let feet = close.values.flatMap { $0 }
+        for foot in feet { for _ in 0..<3 {   // brush about the foot of each
+            let tall = foot.at.z * dice.roll(0.09, 0.2); close[16 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [foot.at.x + dice.roll(-0.14, 0.16) * foot.at.z, foot.at.y + dice.roll(0, 3), tall, foot.at.w + 0.02], own: [0, dice.roll() < 0.4 ? 1.5 : dice.roll(0.3, 1), 0, dice.roll() < 0.5 ? 0 : 1]))
+        } }
+        for _ in 0..<150 {   // and a thicket where the slopes come down
+            let x = dice.roll(-20, 1620); if abs(x - stream(717).0) < 24 { continue }
+            stand[16 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, dice.roll(704, 716), dice.roll(7, 22), 0.17], own: [0, dice.roll() < 0.6 ? dice.roll(2, 3) : dice.roll(0, 1), 0.12, dice.roll() < 0.5 ? 0 : 1]))
+        }
         for _ in 0..<170 {
             let e = 20 * pow(Float(14), dice.roll()), x = dice.roll(-40, 1640), (middle, half) = stream(700 + e); if abs(x - middle) < half * 1.35 + 8 || (abs(x - 1236) < 130 && abs(e - 205) < 40) { continue }
             close[16 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, 700 + e, e * dice.roll(0.16, 0.42), 0.1 + min(0.7, (e + 2) / 320)], own: [0, dice.roll() < 0.45 ? 1.5 : dice.roll(0, 0.9), 0, dice.roll() < 0.5 ? 0 : 1]))
         }
         put(1606, 950, 790, 9)
     }
-    /// Junipers on the slopes, each standing where the real ground is level enough to hold it.
-    private static func junipers(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ ground: URL, _ facts: Facts) throws {
-        for _ in 0..<3 { grown.append(bush(&dice, 180)) }   // 19 to 21
+    /// Junipers on the slopes, each standing where the real ground is level enough to hold it, or aspens in the draws.
+    private static func slopes(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ ground: URL, _ facts: Facts, aspens: Bool) throws {
+        let first = grown.count; for _ in 0..<3 { grown.append(bush(&dice, aspens ? 45 : 180, solid: aspens ? 3.6 : 1.5)) }
         func look(_ end: String) throws -> NSBitmapImageRep { guard let b = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: ground.path + end))) else { throw Trouble("No picture at \(ground.path + end)") }; return b }
         let land = try look("-land.jpg"), far = try look("-far.png"), k = Float(land.pixelsWide) / 1600; var some: [(Float, Int, Fir)] = [], pixel = [Int](repeating: 0, count: 4)
-        for _ in 0..<5200 {
-            let x = dice.roll(0, 1599), y = dice.roll(0, 698), pick = dice.roll(), size = dice.roll(0.6, 1.5), kind = 19 + Int(dice.roll(0, 2.99)), own = dice.roll(2, 3), turned: Float = dice.roll() < 0.5 ? 0 : 1
+        for _ in 0..<(aspens ? 16000 : 5200) {
+            let x = dice.roll(0, 1599), y = dice.roll(aspens ? 470 : 0, 698), pick = dice.roll(), size = dice.roll(0.4, 1) + pow(dice.roll(), 4) * 0.9, kind = first + Int(dice.roll(0, 2.99)), own = aspens ? dice.roll(0, 0.55) : dice.roll(2, 3), turned: Float = dice.roll() < 0.5 ? 0 : 1
             if y < facts.ridge[min(facts.ridge.count - 1, Int(x / 1600 * Float(facts.ridge.count)))] + 3 { continue }
             far.getPixel(&pixel, atX: Int(x * k), y: Int(y * k)); let d = facts.near * pow(facts.far / facts.near, Float(pixel[0]) / 65535)
             land.getPixel(&pixel, atX: Int(x * k), y: Int(y * k)); let a = Float(pixel[0]) / 127.5 - 1, b = Float(pixel[1]) / 127.5 - 1, level = (max(0.02, 1 - a * a - b * b)).squareRoot(), hollow = Float(pixel[2]) / 127.5 - 1
             let tall = 3.7 * size * 1600 / (facts.wide * .pi / 180) / d, copse = 0.5 + 0.5 * sin(x * 0.023 + y * 0.011) * sin(y * 0.031 - x * 0.007)
+            if aspens {
+                let h = facts.eye + d * (700 - y) / (1600 / (facts.wide * .pi / 180)) / (facts.lift ?? 1), grove = 0.5 + 0.28 * sin(x * 0.027 + y * 0.019) + 0.28 * sin(x * 0.011 - y * 0.023 + 2) + 0.2 * sin(x * 0.071 + 1), high = 17 * size * 1600 / (facts.wide * .pi / 180) / d * (facts.lift ?? 1)
+                guard h > 2085, pick < 0.9, grove + 0.55 * hollow - max(0, h - 2180) / 460 > 0.5, level > 0.6 else { continue }
+                some.append((d, kind, Fir(at: [x, y + high * 0.15, high, 0.02], own: [0, own, 0.22, turned]))); continue
+            }
             guard d < 2600, tall > 2, level > 0.66, pick < min(1, d / 900) * (0.25 + 0.6 * copse + 0.5 * hollow) else { continue }
             some.append((d, kind, Fir(at: [x, y + tall * 0.12, min(tall, 40), 0.02], own: [0, own, min(0.3, d / 9000), turned])))
         }
@@ -332,18 +345,19 @@ enum Place: Int32 {
 
     /// Posts and rails before the barn.
     private static func corral(_ dice: inout Dice) -> [Twig] {
-        var out: [Twig] = []; let posts: [Float] = [1206, 1219, 1231, 1243, 1256, 1270, 1283]
-        for (i, x) in posts.enumerated() { if i + 1 < posts.count { for up in [Float(4), 8, 12] { log(&out, [x - 1, 713 - up + dice.roll(-0.6, 0.6)], [posts[i + 1] + 1, 713 - up + dice.roll(-0.6, 0.6)], 1.5, dice.roll()) } }; log(&out, [x, 714], [x + dice.roll(-0.6, 0.6), 696 + dice.roll(-2, 2)], 2.2, dice.roll()) }
+        var out: [Twig] = []; let posts = stride(from: Float(1218), through: 1372, by: 14).map { $0 + dice.roll(-1.5, 1.5) }
+        for (i, x) in posts.enumerated() { if i + 1 < posts.count { for up in [Float(3.5), 8, 12.5, 17] { log(&out, [x - 1.5, 713 - up + dice.roll(-0.8, 0.8)], [posts[i + 1] + 1.5, 713 - up + dice.roll(-0.8, 0.8)], 2.1, dice.roll()) } }; log(&out, [x, 714.5], [x + dice.roll(-0.8, 0.8), (i == 5 || i == 7 ? 672 : 691) + dice.roll(-2, 2)], 3.2, dice.roll()) }
+        log(&out, [posts[5] - 3, 674], [posts[7] + 3, 673], 2.8, 0.5)
         return out
     }
     /// Sage and rabbitbrush: a low heap of leaves.
-    private static func bush(_ dice: inout Dice, _ count: Int) -> [Twig] {
+    private static func bush(_ dice: inout Dice, _ count: Int, solid: Float = 1.5) -> [Twig] {
         var out: [Twig] = []
         for _ in 0..<9 {
             let r = dice.roll(0, 6.2832), far = dice.roll(0, 0.62), puff = SIMD3(cos(r) * far, 0.3 + 0.32 * (1 - far) + dice.roll(-0.08, 0.1), sin(r) * far * 0.6), wide = dice.roll(0.2, 0.34), own = dice.roll(-0.16, 0.16)
             for _ in 0..<(count / 9) {
                 let a = dice.roll(0, 6.2832), u = dice.roll(-1, 1), s = (1 - u * u).squareRoot(), off = SIMD3(cos(a) * s, u, sin(a) * s), at = puff + off * wide * pow(dice.roll(), 0.4); if at.y < -0.02 { continue }
-                let q = dice.roll(0.9, 2.2), l = dice.roll(0.03, 0.065) * min(1.5, (620 / Float(count)).squareRoot()), one = SIMD3(cos(q), sin(q), 0) * l, two = SIMD3(-sin(q), cos(q), 0) * (l * 0.42), tone = 10.5 + max(-0.45, min(0.45, own + dice.roll(-0.2, 0.2) + 0.3 * u - 0.35 * (0.5 - at.y))), face = normalize(off + [0, 0.3, 0.1])
+                let q = dice.roll(0.9, 2.2), l = dice.roll(0.03, 0.065) * min(solid, (620 / Float(count)).squareRoot()), one = SIMD3(cos(q), sin(q), 0) * l, two = SIMD3(-sin(q), cos(q), 0) * (l * 0.42), tone = 10.5 + max(-0.45, min(0.45, own + dice.roll(-0.2, 0.2) + 0.3 * u - 0.35 * (0.5 - at.y))), face = normalize(off + [0, 0.3, 0.1])
                 for (p, loose) in [(at - one, Float(0.4)), (at + two, 1), (at - two, 1), (at + two, 1), (at + one, 1.4), (at - two, 1)] { out.append(Twig(at: [p.x, p.y - 0.14 * p.z, loose, p.z], face: SIMD4(face, tone))) }
             }
         }
@@ -379,7 +393,7 @@ enum Place: Int32 {
         let blaze = (from.blaze + (to.blaze - from.blaze) * k) * ease(0.015, 0.035, edge), west = Float(slow > 0 ? 1 : 0.82)
         a.sun = SIMD4(night ? way(sun) : normalize(way(sun) * (1 - under) + SIMD3(0, -0.12, 1) * under), night ? 0 : ease(-4, 6, up)); a.moon = SIMD4(way(moon), ease(-2, 10, moon.height))
         a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, place == .zion ? 0 : ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
-        a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6))); a.glow = SIMD4(mix { $0.glow }, blaze * west)
+        a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6)) * (night && place == .zion ? 0.45 : 1)); a.glow = SIMD4(mix { $0.glow }, blaze * west)
         a.leaf = SIMD4(mix { $0.leaf }, night ? 0.35 + 0.65 * ease(-2, 20, moon.height) : 0.3 + 0.7 * ease(-2, 9, up)); a.dim = SIMD4(mix { $0.dim }, 1)
         a.land = [facts.near, facts.far, facts.eye, 1600 / (facts.wide * .pi / 180)]
         a.more = [facts.lift ?? 1, night ? 1 : ease(7, -1, up), t * 1.9, 0]
@@ -462,7 +476,7 @@ enum Place: Int32 {
                 trees(pen, i)
                 if place == .rainier ? i == 1 : place == .zion && i == 6 && look.clock.z > 0.5 { body(pen, look.clock.z > 0.5 ? camp : walker, [air.walker.x, air.walker.y, air.walker.z < 0 ? -1 : 1, look.clock.z > 0.5 ? (place == .zion ? 140 : 104) : 54]) }
                 if let horse, i < 3 {
-                    let (x, coat, chance, way, tall) = [(Float(1196), Float(0), Float(0.31), Float(-1), Float(150)), (1490, 1, 0.77, -1, 166), (1352, 2, 0.12, 1, 184)][i], t = look.clock.x
+                    let (x, coat, chance, way, tall) = [(Float(1196), Float(0), Float(0.31), Float(-1), Float(150)), (1532, 1, 0.77, -1, 166), (1352, 2, 0.12, 1, 184)][i], t = look.clock.x
                     let graze = simd_smoothstep(-0.45, -0.15, sin(t * 0.083 + chance * 20) + 0.25 * sin(t * 0.21 + chance * 9)), nod = 0.03 * sin(t * 1.3 + chance * 7)
                     body(pen, horse, [x, place.bank(x) + [Float(20), 30, 44][i], way, tall], [coat, look.clock.z > 0.5 ? 0.3 + nod * 0.4 : (i == 1 ? 0.08 + nod : graze * (0.97 + nod)) , chance, 0])
                 }

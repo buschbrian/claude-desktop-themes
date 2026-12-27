@@ -33,13 +33,13 @@ static float wash(float v, float n, float soft) {
 }
 static float bank(float x) {
     if (PLACE == ZION) return 905.;
-    if (PLACE == TETONS) return 972. + 8. * sin(x / 211. + 2.) + 5. * sin(x / 83.) - 74. * exp(-sq((x - 20.) / 300.)) - 64. * exp(-sq((x - 1500.) / 330.));
+    if (PLACE == TETONS) return 992. + 8. * sin(x / 211. + 2.) + 5. * sin(x / 83.) - 74. * exp(-sq((x - 20.) / 300.)) - 64. * exp(-sq((x - 1500.) / 330.));
     return 962. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.));
 }
 
 // The Virgin River runs from the viewer into the canyon. How far inside its edges, in units; below 0 on land.
 static float river(float2 p) { float e = max(p.y - 700., 1.), away = 10188. / e; return (e * (1.12 + .2 * sin(away * .07 + p.x * .003) + .06 * sin(away * .5 + p.x * .02)) + 2. - abs(p.x - 800. - e * 1.5 * sin(away * .045 + 2.2))) * .62; }
-static float landward(float2 p) { return -river(p) / (6. + .24 * (p.y - 700.)); }   // 0 at the edge, 1 where the sand gives out
+static float landward(float2 p) { float e = max(p.y - 700., 1.), turn = sin(10188. / e * .045 + 2.2); return -river(p) / (4. + .24 * e * (1. - .72 * turn * sign(p.x - 800. - e * 1.5 * turn))); }   // 0 at the edge, 1 where the sand gives out
 
 // MARK: The sky
 
@@ -143,7 +143,7 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
                           texture2d<float> sunT [[texture(2)]], texture2d<float> ridgeT [[texture(3)]], texture2d<float> noiseT [[texture(5)]]) {
     float2 p = units(in.position.xy, u); float x = p.x, y = p.y, t = u.clock.x, night = u.clock.z;
     float ridge = ridgeT.sample(smooth_, float2(x / 1600., .5)).r * 900., cover = saturate((y - ridge) * a.size.z + .5);
-    float2 uv = float2(x / 1600., y / 900.), drift_ = float2(t * .0022, t * .0007);
+    float2 uv = float2(x / 1600., (PLACE == RAINIER ? y : max(y, max(ridge, max(ridgeT.sample(smooth_, float2((x - 1.4) / 1600., .5)).r, ridgeT.sample(smooth_, float2((x + 1.4) / 1600., .5)).r) * 900.) + 2.2)) / 900.), drift_ = float2(t * .0022, t * .0007);
     float3 c = 0.;
     // These are read before any branch, so the washes know how wide a pixel is.
     float3 land = landT.sample(smooth_, uv).rgb; float d = a.land.x * pow(a.land.y / a.land.x, farT.sample(crisp_, uv).r);
@@ -176,17 +176,16 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float3 trees = mix(a.dim.rgb * .82, mix(a.dim.rgb, a.leaf.rgb, .55), wash(saturate(light * .55 + stand * 1.7), 4., .08));
     float3 g = mix(grass, trees, wood); g = mix(g, white, snow); g = mix(g, stone, bare * (1. - wood));
     if (PLACE == TETONS) {
-        // Sagebrush flats, then forest with aspens turning in it, then granite, with old snow where the sun is slow to reach.
+        // Sagebrush flats, then forest, then granite, with old snow where the sun is slow to reach.
         float rib = noiseT.sample(tile_, float2(at.x * .0021 + at.y * .0009, h * .00042), SOFT(.0021)).g - .5, tufts = noiseT.sample(tile_, float2(at.x * .0075, h * .0052 + at.y * .0007), SOFT(.0075)).r - .5;
         float toward = saturate(.5 + .62 * dot(n.xz, low_) + .2 * (n.y - .7) - hollow * .5), form = wash(toward, 6., .1);   // even in the shade, one side of a rib is the brighter
         float edge = h + fine * 520. + tufts * 620. + clamp(hollow, -.5, .5) * 420. - steep * 500., woods_ = (1. - smoothstep(2690., 2720., edge)) * (1. - smoothstep(.1, .13, steep * .5 + rib * .5 - hollow * .15 - .2) * smoothstep(2250., 2450., h)), flat_ = 1. - smoothstep(2085., 2120., h + fine * 60.);
-        float turned = noiseT.sample(tile_, float2(at.x * .0019, h * .00085 + at.y * .0002), SOFT(.0019)).b + tufts * .5 + hollow * .2 - smoothstep(2150., 2500., h) * .12, aspen = smoothstep(.535, .56, turned) * (1. - smoothstep(2280., 2520., h + fine * 300.));
-        float3 gold = mix(a.shade.rgb * float3(.72, .5, .3), a.lit.rgb * float3(.9, .64, .24), wash(saturate(light * .6 + toward * .3 + tufts * 1.1 + .05), 4., .08)); trees = mix(a.dim.rgb * float3(.44, .48, .56), mix(a.dim.rgb * float3(.8, .84, .9), a.leaf.rgb, .2), wash(saturate(light * .5 + toward * .5 + tufts * .75 - .12), 5., .1));
+        trees = mix(a.dim.rgb * float3(.44, .48, .56), mix(a.dim.rgb * float3(.8, .84, .9), a.leaf.rgb, .2), wash(saturate(light * .5 + toward * .5 + tufts * .75 - .12), 5., .1));
         stone = mix(a.shade.rgb * float3(.62, .6, .68) * (.62 + .62 * form), a.lit.rgb * (night > .5 ? float3(.46, .48, .54) : float3(.66, .63, .63)), tone) * (.7 + .36 * low + .46 * (wash(saturate(rib * 1.8 + .5), 4., .12) - .5)) + a.glow.rgb * warm * .1;
         float3 scree = mix(a.shade.rgb * float3(.7, .69, .74) * (.7 + .5 * form), a.lit.rgb * (night > .5 ? float3(.56, .58, .62) : float3(.8, .76, .68)), tone);
         g = mix(stone, scree, (1. - smoothstep(.2, .27, steep + grain * .12)) * (1. - smoothstep(3300., 3700., h)));
         float held = hollow * 1.5 + (h - 3650.) / 2400. + fine * .5 + grain * .5 - steep * .8 + .16; white *= .9 + .22 * form; g = mix(g, white, smoothstep(.0, .035, held) * smoothstep(2900., 3100., h));
-        g = mix(g, mix(trees, gold, aspen), woods_); g = mix(g, mix(a.dim.rgb * 1.1, a.leaf.rgb * float3(1.04, .98, .8), saturate(tone * .8 + fine)), flat_); snow = 0.;
+        g = mix(g, trees, woods_); g = mix(g, mix(a.dim.rgb * 1.1, a.leaf.rgb * float3(1.04, .98, .8), saturate(tone * .8 + fine)), flat_); snow = 0.;
         float first = (night > .5 ? 0. : 1.) * smoothstep(9., 1., height) * smoothstep(-6., -1., height) * smoothstep(3150. - 260. * max(height, -2.), 3500. - 260. * max(height, -2.), h + tufts * 120.);   // the first light, coming down from the tops
         g = mix(g, g * .55 + float3(1., .42, .3) * (.2 + .42 * form), first * (1. - .7 * woods_) * smoothstep(-.3, .3, a.sun.z) * .85);
     }
@@ -199,8 +198,10 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
         float up_ = rise_ + layer * 190. + stain * 170.; float3 rock = mix(red, rust, smoothstep(1390., 1470., up_)); rock = mix(rock, rose, smoothstep(1600., 1680., up_)); rock = mix(rock, cream, smoothstep(1790., 1890., up_));
         rock *= 1. + .3 * (wash(saturate(bed * 1.5 + .5), 3., .12) - .5) * (1. - .6 * smoothstep(1500., 1650., rise_)) + .5 * (wash(saturate(crack * 1.9 + .5), 4., .12) - .5) * smoothstep(.3, .5, steep) - .22 * smoothstep(.12, .2, stain - crack * .3) * smoothstep(.4, .6, steep);
         float3 lit = a.lit.rgb * rock * (night > .5 ? .72 : 1.02), dark = a.shade.rgb * mix(rock, float3(.8, .66, .68), .35) * (.7 + .66 * form); dark += rock * a.lit.rgb * float3(.27, .17, .11) * (night > .5 ? .2 : a.sun.w) * (.4 + .6 * form);   // light thrown back by the other wall
-        g = mix(dark, lit, tone);
-        float slope = 1. - smoothstep(.3, .4, steep + grain * .1), soil = slope * (1. - smoothstep(1650., 1800., h)); g = mix(g, mix(a.shade.rgb * float3(.92, .58, .41) * (.66 + .56 * form) * (1. + .5 * bed) + a.lit.rgb * float3(.12, .06, .035) * a.sun.w, a.lit.rgb * float3(.82, .52, .37) * (1. + .4 * bed), tone), soil * .8);
+        float close_ = smoothstep(2600., 1200., d), split = noiseT.sample(tile_, float2(x * .0105 + y * .0012, y * .0013), level(1.)).a, stepped = fract(rise_ / 46. + bed * .7 + patch_ * .5);
+        float seam = close_ * smoothstep(.24, .34, steep), lip = smoothstep(.0, .05, stepped) * smoothstep(.2, .12, stepped); g = mix(dark, lit, tone);
+        g *= 1. - seam * (.42 * smoothstep(.6, .64, split) + .3 * smoothstep(.86, .93, stepped)); g += seam * lip * rock * mix(a.shade.rgb, a.lit.rgb, tone) * .22;
+        float slope = 1. - smoothstep(.3, .4, steep + grain * .1), soil = slope * (1. - smoothstep(1650., 1800., h)); { float shelf = close_ * smoothstep(.12, .2, steep) * smoothstep(1300., 1340., h); g = mix(g, mix(a.shade.rgb * float3(.92, .58, .41) * (.66 + .56 * form) * (1. + .5 * bed) + a.lit.rgb * float3(.12, .06, .035) * a.sun.w, a.lit.rgb * float3(.82, .52, .37) * (1. + .4 * bed), tone) * (1. - .2 * shelf * smoothstep(.84, .92, stepped) + .1 * shelf * lip), soil * .8); }
         float bush = smoothstep(.085, .1, tufts + patch_ * .22 + hollow * .1 - .05 * smoothstep(1500., 1900., h)) * smoothstep(.5, .36, steep) * smoothstep(1700., 2300., d), thick_ = smoothstep(.0, .1, patch_ + hollow * .3) * slope;
         float3 green = mix(mix(a.dim.rgb * .66, a.shade.rgb * float3(.34, .36, .3), .4), mix(a.dim.rgb, a.leaf.rgb, .42), wash(saturate(light * .6 + form * .4 + tufts * .8), 4., .1)); g = mix(g, green, max(bush, .3 * thick_ * smoothstep(.0, .03, tufts)) * .95); snow = 0.;
     }
@@ -220,7 +221,7 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
         c = heavens(p, u, a, noiseT);
         // Snow lifted off the ridge.
         float lee = 0.; for (int k = 1; k <= 6; k++) { float f = float(k) * 11.; lee += saturate((y + f * .28 + 2. - ridgeT.sample(smooth_, float2((x - f) / 1600., .5)).r * 900.) * .5) * exp(-f / 34.); }
-        if (lee > 0. && ridge < 380. && PLACE != ZION && (PLACE == RAINIER || night < .5)) {
+        if (lee > 0. && ridge < 380. && PLACE == RAINIER) {
             float gust = noiseT.sample(tile_, float2(x * .0029 - t * .035, y * .009 + t * .004)).r * noiseT.sample(tile_, float2(x * .0007 - t * .013, .3)).g * 4.;
             c = mix(c, mix(a.shade.rgb, a.lit.rgb, .3 + .7 * clamp(face + .5, 0., 1.)), saturate(lee * .4 * smoothstep(.75, 1.5, gust)) * .7 * smoothstep(380., 300., ridge));
         }
@@ -236,7 +237,7 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
 fragment float4 vista_lay(Flat in [[stage_in]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]], texture2d<float> farT [[texture(0)]], texture2d<float> noiseT [[texture(5)]]) {
     float2 p = units(in.position.xy, u); float3 c = farT.read(uint2(in.position.xy)).rgb;
     float top = 701. + 2.6 * sin(p.x / 61.) + 2. * sin(p.x / 23. + 1.), on = saturate((p.y - top) * a.size.z);
-    float3 g = mix(a.leaf.rgb, a.dim.rgb, wash(saturate((p.y - top) / 10. + (noiseT.sample(tile_, p * float2(.004, .03)).r - .5) * .8), 3., .1)); g = mix(g, a.fog.rgb, .3 * a.fog.w + .1); if (PLACE == ZION) g = mix(a.dim.rgb * .85, a.leaf.rgb * .8, .3 + .3 * a.leaf.w);
+    float3 g = mix(a.leaf.rgb, a.dim.rgb, wash(saturate((p.y - top) / 10. + (noiseT.sample(tile_, p * float2(.004, .03)).r - .5) * .8), 3., .1)); g = mix(g, a.fog.rgb, .3 * a.fog.w + .1); if (PLACE == ZION) { top = 705. + 5. * sin(p.x / 97. + 1.) + 3. * sin(p.x / 37.); on = saturate((p.y - top) * a.size.z); g = mix(a.dim.rgb * .85, a.leaf.rgb * .8, .3 + .3 * a.leaf.w); }
     return float4(mix(c, g, on), 1.);
 }
 
@@ -291,7 +292,7 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         }
         if (a.ducks.w > 0. && PLACE == TETONS) { float2 e = p - a.ducks.xy; float back = max(-e.x * a.ducks.z - 40., 0.), arm = abs(e.y) - 3. - back * .06, wake = step(0., -e.x * a.ducks.z - 40.) * exp(-back / 210.) * exp(-arm * arm / (3. + back * .03)); off.y += wake * 8.; ring.z += wake * .4; }
         if (PLACE == ZION) { float run = noiseT.sample(tile_, q * float2(.012, .05) + float2(0., t * .03)).r; off += float2(run - .5, (run - .5) * 2.2) * 26. * (.2 + deep); ring.z += smoothstep(.62, .72, run) * (.35 + .5 * smoothstep(40., 0., inside)) * smoothstep(4., 30., d); }   // it runs, and breaks over the shallows
-        float reach = PLACE == TETONS ? 1.25 * d + 1.35 * max(d - 60. + 20. * exp(-max(d, 0.) / 30.), 0.) : 1.2 * d + .0035 * d * d; float2 from = float2(x + off.x, abs(SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.))), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
+        float reach = PLACE == TETONS ? 1.72 * d : 1.2 * d + .0035 * d * d; float2 from = float2(x + off.x, abs(SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.))), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
         c = 0.; for (int k = -2; k <= 2; k++) c += aboveT.sample(smooth_, uv + float2(.25 * float(k), 1.7 * float(k)) * smear).rgb * (k == 0 ? .3 : abs(k) == 1 ? .22 : .13);
         float3 body = mix(a.dim.rgb, a.high.rgb, .55) * (night > .5 ? .5 : .72); c = mix(c, body, mix(.06, .42, deep * deep) * (1. - .25 * breeze));
         c = mix(c, a.mid.rgb, breeze * .22 * (1. - deep * .5));
@@ -304,15 +305,22 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
             c += (night > .5 ? float3(.62, .7, .86) * a.moon.w : a.glow.rgb * a.glow.w) * exp(-over * over) * (glint * .75 + .1) * smoothstep(0., 10., d) * smoothstep(.05, .1, lamp.y);   // gone once the ridge has it
         }
         c = mix(c, a.fog.rgb, a.fog.w * .55 * exp(-d / 17.) * (.5 + noiseT.sample(tile_, float2(x * .0013 - t * .006, .4 + t * .002)).r));   // breath off the far edge
-        float wet = PLACE == ZION ? inside : ground - y; if (PLACE == ZION) c = mix(c, mix(a.dim.rgb, a.shade.rgb * float3(.75, .6, .5), .5), .45 * smoothstep(70., 0., wet));
+        float wet = PLACE == ZION ? inside : ground - y;
+        if (PLACE == ZION) {   // more sky in it than an even mirror would have, its bed showing at the edges, and white where it breaks
+            float2 w_ = float2((x - 800.) * 6., 10188.) / (y - 700.); float run = noiseT.sample(tile_, w_ * float2(.05, .016) + float2(0., t * .012)).r * .6 + noiseT.sample(tile_, w_ * float2(.13, .04) + float2(.3, t * .021)).g * .4, bed_ = noiseT.sample(tile_, w_ * .12).b;
+            c = mix(c, mix(a.mid.rgb, a.high.rgb, .35) * (night > .5 ? 1. : .92), .42 * smoothstep(0., 40., wet)); c = mix(c, mix(a.dim.rgb, a.shade.rgb * float3(.8, .62, .5), .6) * (.85 + .4 * bed_), .6 * smoothstep(34., 0., wet));
+            float line = smoothstep(.62, .65, noiseT.sample(tile_, w_ * float2(.022, .085) + float2(t * .003, t * .018)).g * .7 + run * .3), shallow = smoothstep(.3, .75, noiseT.sample(tile_, w_ * .011 + .2).b * .9 + .45 * smoothstep(30., 4., wet));
+            c = mix(c, mix(a.lit.rgb, a.low.rgb, .4) * (night > .5 ? .9 : 1.), line * (.12 + .75 * shallow) * smoothstep(1., 8., wet));
+        }
+        else
         c = mix(c, a.dim.rgb * .8, .6 * exp(-max(wet, 0.) / 9.));
-        c = mix(c, mix(a.low.rgb, a.lit.rgb, .5), .22 * smoothstep(1.1, .2, abs(wet - 2.6 - 1.3 * sin(x * .05 + t * .8) - .8 * sin(x * .13 - t * 1.1))));
+        if (PLACE != ZION) c = mix(c, mix(a.low.rgb, a.lit.rgb, .5), .22 * smoothstep(1.1, .2, abs(wet - 2.6 - 1.3 * sin(x * .05 + t * .8) - .8 * sin(x * .13 - t * 1.1))));
     }
     if (dry > 0.) {
         float into = (y - ground) / 120., mottle = noiseT.sample(tile_, p * float2(.0032, .011)).r - .5;
         float3 g = mix(a.leaf.rgb * .8, a.dim.rgb * .72, wash(saturate(into * 1.3 + .3 + mottle), 5., .12)); g = mix(g * float3(1.02, .92, .84), g, smoothstep(0., .08, into));
         if (PLACE == ZION) {   // sand and cobbles by the water, then red earth going to grass
-            float2 w_ = float2((x - 800.) * 6., 10188.) / (y - 700.); float off_ = landward(p), spot = noiseT.sample(tile_, w_ * .021).r - .5, fleck = noiseT.sample(tile_, w_ * .15).g - .5; float light = a.leaf.w;
+            float2 w_ = float2((x - 800.) * 6., 10188.) / (y - 700.); float off_ = landward(p), spot = (noiseT.sample(tile_, w_ * float2(.03, .012)).r - .5) * mix(.25, 1., smoothstep(725., 830., y)), fleck = noiseT.sample(tile_, w_ * .15).g - .5; float light = a.leaf.w;
             float3 sand = mix(a.shade.rgb * float3(.74, .58, .5), a.lit.rgb * float3(.86, .68, .52), wash(saturate(light * .62 + spot * .8 + .1), 4., .12)), earth = mix(a.shade.rgb * float3(.52, .33, .28), a.lit.rgb * float3(.66, .42, .3), wash(saturate(light * .6 + spot + fleck * .5), 4., .12));
             sand *= 1. - .3 * smoothstep(.1, .16, fleck) + .14 * smoothstep(-.1, -.16, fleck); g = mix(sand, earth, smoothstep(.75, 1.15, off_ + spot * 1.4)); g = mix(g, mix(a.dim.rgb * .8, a.leaf.rgb * .8, wash(saturate(light * .5 + spot + .1), 4., .1)), smoothstep(1.1, 1.7, min(off_, 2.) + spot * 5. - .1) * .8); g *= mix(.7, 1., smoothstep(0., .12, off_));
         }
@@ -339,7 +347,7 @@ vertex Blade vista_grass(uint v [[vertex_id]], uint n [[instance_id]], constant 
     float deep, own; float2 at = rooted(n, many, deep, own); float t = u.clock.x, thick = noiseT.sample(tile_, at * float2(.0021, .006), level(1.)).b;
     float tall = mix(17., 50., deep) * (.45 + .75 * hash1(float(n) * 3.7)) * smoothstep(.22, .6, thick + .1), s = float(v / 2) / 5., side = v % 2 ? 1. : -1.;
     if (PLACE == TETONS) tall *= .72;
-    if (PLACE == ZION) { float2 w_ = float2((at.x - 800.) * 6., 10188.) / (at.y - 700.); thick = noiseT.sample(tile_, w_ * .021, level(1.)).r; tall = mix(4., 58., saturate((at.y - 716.) / 320.)) * (.35 + .8 * hash1(float(n) * 3.7)) * smoothstep(.9, 1.8, min(landward(at), 2.) + (thick - .5) * 8. - .1) * smoothstep(.35, .6, landward(at)) * smoothstep(.6, 1.1, length((at - float2(1236., 905.)) / float2(120., 34.))); }
+    if (PLACE == ZION) { float2 w_ = float2((at.x - 800.) * 6., 10188.) / (at.y - 700.); thick = mix(.62, noiseT.sample(tile_, w_ * float2(.03, .012), level(1.)).r, smoothstep(725., 830., at.y)); tall = mix(4., 58., saturate((at.y - 716.) / 320.)) * (.35 + .8 * hash1(float(n) * 3.7)) * smoothstep(.9, 1.8, min(landward(at), 2.) + (thick - .5) * 8. - .1) * smoothstep(.35, .6, landward(at)) * smoothstep(.6, 1.1, length((at - float2(1236., 905.)) / float2(120., 34.))); }
     float set = (hash1(float(n) * 5.3) - .5) * .9, bow = set * .7 + bowed(at, own, t, u.wind.x, noiseT);
     float r = bow * (.35 + .65 * s); float2 p = at + tall * s * float2(sin(r), -cos(r)); p.x += side * mix(.75, 1.9, deep) * (1. - s * s) * .8;
     float dry = step(.74, hash1(float(n) * 8.1 + 1.)), face = saturate(.35 + .5 * own + .5 * bow * sign(a.sun.x));
@@ -420,7 +428,7 @@ fragment float4 vista_camp(Body in [[stage_in]], constant Look& u [[buffer(0)]],
     float2 q = p - float2(.3, 0.); float tent = max(abs(q.x) * .86 + q.y * (.72 + .12 * q.y) - .4, -q.y); float in_ = exp(-length(q - float2(-.02, .1)) * 3.4);
     add(c, tent, w, mix(float3(.55, .25, .1), float3(1., .78, .42), saturate(in_ * 1.5))); add(c, max(tent, -(q.x - .1 - q.y * .12)), w, float3(.42, .19, .1) + float3(.35, .2, .08) * in_);
     add(c, abs(q.x + .02) - .006 - max(0., .3 - q.y) * .1 + step(.5, q.y) + step(q.y, 0.), w, float3(1., .87, .58));
-    float3 ink = a.dim.rgb * .55 + float3(.24, .11, .04) * flick; add(c, limb(p, float2(-.7, .1), float2(-.68, .3), .07, .06), w, ink); add(c, length(p - float2(-.665, .42)) - .055, w, ink * 1.1); add(c, limb(p, float2(-.69, .09), float2(-.57, .18), .042, .035), w, ink); add(c, limb(p, float2(-.57, .18), float2(-.55, .02), .034, .028), w, ink); add(c, limb(p, float2(-.67, .29), float2(-.55, .22), .028, .024), w, ink * 1.3);
+    float3 ink = a.dim.rgb * (PLACE == ZION ? .12 : .55) + float3(.24, .11, .04) * flick; add(c, limb(p, float2(-.7, .1), float2(-.68, .3), .07, .06), w, ink); add(c, length(p - float2(-.665, .42)) - .055, w, ink * 1.1); add(c, limb(p, float2(-.69, .09), float2(-.57, .18), .042, .035), w, ink); add(c, limb(p, float2(-.57, .18), float2(-.55, .02), .034, .028), w, ink); add(c, limb(p, float2(-.67, .29), float2(-.55, .22), .028, .024), w, ink * 1.3);
     add(c, limb(p, fire + float2(-.07, -.03), fire + float2(.07, -.015), .016, .016), w, float3(.2, .1, .06)); add(c, limb(p, fire + float2(-.06, -.01), fire + float2(.06, -.035), .016, .014), w, float3(.24, .12, .07));
     float2 f = p - fire; float lick = noiseT.sample(tile_, float2(f.x * .35, f.y * .3 - t * .22)).r - .5; float tall = .17 * flick, flame = (abs(f.x + lick * f.y * 1.6) - .05 * (1. - f.y / tall) * smoothstep(-.03, .03, f.y)) + step(tall, f.y) + step(f.y, -.02);
     add(c, flame, w * 1.6, mix(float3(1., .86, .42), float3(1., .42, .1), saturate(f.y / tall)));
@@ -451,7 +459,7 @@ vertex Blade vista_fall(uint v [[vertex_id]], uint n [[instance_id]], constant L
 
 // A great blue heron, fishing. `own`: 1 for its reflection, then how far down it has struck.
 fragment float4 vista_heron(Body in [[stage_in]], constant float4& own [[buffer(3)]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]]) {
-    float2 p = in.on; float t = u.clock.x, down = own.y; if (own.x > 0.) p.x += .05 * sin(p.y * 17. + t * 3.) * smoothstep(0., .5, p.y); float w = fwidth(in.on.y) * .8, light = saturate(.4 + .6 * a.leaf.w); float4 c = 0.;
+    float2 p = in.on; float t = u.clock.x, down = own.y; if (own.x > 0.) p.x += .05 * sin(p.y * 17. + t * 3.) * smoothstep(0., .5, p.y); float w = fwidth(in.on.y) * .8, light = u.clock.z > .5 ? 1.5 : saturate(.4 + .6 * a.leaf.w); float4 c = 0.;
     float3 slate = dressed(float3(.52, .6, .7), light, u, a), deep = dressed(float3(.32, .38, .5), light, u, a), pale = dressed(float3(.93, .92, .9), light, u, a), bill = dressed(float3(.93, .68, .28), light, u, a), leg = dressed(float3(.42, .36, .32), light, u, a);
     for (int i = 0; i < 2; i++) { float o = i ? .13 : -.03; add(c, limb(p, float2(.0 + o * .4, .72), float2(-.04 + o, .4), .035, .022), w, leg); add(c, limb(p, float2(-.04 + o, .4), float2(.03 + o, -.02), .018, .016), w, leg); }
     float2 chest = float2(.2, .92), crook = mix(float2(.36, 1.18), float2(.5, .82), down), nape = mix(float2(.23, 1.42), float2(.72, .46), down), head = mix(float2(.3, 1.56), float2(.82, .26), down), tip = head + mix(float2(.36, -.05), float2(.17, -.3), down);
