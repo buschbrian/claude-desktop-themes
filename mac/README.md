@@ -6,9 +6,20 @@ The moving desktop and the script that joins the desktop pictures have been run 
 
 ## The moving desktop
 
-A small app that plays the paintings behind your icons, with grass, leaves, water, mist and clouds all moving slowly, and a shooting star now and then at night. The Dust & Starlight town keeps still there. It follows light and dark mode, hangs a new place each day, the same one as Quiet West in the Claude app, or keeps one you choose, and rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on. Every display gets the painting, and you can plug displays in and out while it runs.
+A small app that plays the paintings behind your icons. It is drawn with Metal, with the sky, the far land, the mist and the near land each moving on their own. Clouds form and thin, their shadows cross the hills, wind passes through the leaves and grass, and rings spread on the water. Each place has its own life too:
 
-It is built on your own Mac from [one file](live-desktop.swift), which needs Apple's command line tools. If you don't have them, run `xcode-select --install` first. In Terminal, in this repository's `mac` folder:
+- **Tetons:** cottonwood seeds and geese by day, fireflies by night, and snow blowing off the peaks
+- **Monument Valley:** blowing dust and circling hawks by day, far lightning by night
+- **Delicate Arch:** a little dust, birds, and falling stars under the Milky Way
+- **Bristlecone pine:** snowfall
+- **Mount Rainier:** sun rays and seeds by day, northern lights by night
+- **Zion:** falling cottonwood leaves
+- **Golden Gate:** gulls by day, cars crossing by night
+- **Dust & Starlight:** keeps still, apart from its stars
+
+It follows light and dark mode and turns to a new place every five minutes. It rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on. Every display gets the painting, and you can plug displays in and out while it runs.
+
+It is built on your own Mac from [one folder](desktop), which needs Apple's command line tools. If you don't have them, run `xcode-select --install` first. In Terminal, in this repository's `mac` folder:
 
 ```
 sh install.sh
@@ -18,7 +29,7 @@ sh install.sh
 open ~/Applications/"Quiet West.app"
 ```
 
-Choose a place, or quit, from the mountain in the menu bar. **Start at Login**, in the same menu, has it start with your Mac. If you move the app, turn that off first and on again after. To update it, run `install.sh` again. If it is running, it starts again with the new one. To remove it, turn off **Start at Login**, quit it and delete the app.
+Everything is in the mountain in the menu bar. **Next Scene** turns to another place now. **Change Scene** sets how often it turns, from every two minutes to each day, when it hangs the same place as Quiet West in the Claude app. Or choose a place to keep. **Start at Login**, in the same menu, has it start with your Mac. If you move the app, turn that off first and on again after. To update it, run `install.sh` again. If it is running, it starts again with the new one. To remove it, turn off **Start at Login**, quit it and delete the app.
 
 It covers your desktop picture and does not change it, so the lock screen and the tint of the menu bar still come from that picture. For a close match, set the same place below.
 
