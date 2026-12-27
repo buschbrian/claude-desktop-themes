@@ -19,7 +19,7 @@ Mount Rainier, the Tetons and Zion are drawn in a newer way, with no picture beh
 
 - **Mount Rainier:** mist lies in the valleys, a cap of cloud comes and goes over the summit, and someone walks the shore. By night a tent is lit by the water.
 - **Tetons:** late September. The first light lands on the Grand Teton and comes down the peaks. Horses graze by a buck-rail fence, a canoe crosses, and the lamp in the Moulton barn is lit at dusk. The range stands 1.3 times its height.
-- **Zion:** November, looking down the Virgin River to the Watchman. The low sun lights the walls on one side and then the other, a heron fishes, and junipers grow where the real slopes are level enough to hold them.
+- **Zion:** November, looking down the Virgin River to the Watchman. The low sun lights the walls on one side and then the other, a heron fishes, a tent is lit at night, and junipers grow where the real slopes are level enough to hold them.
 
 On a very wide display the near shore, with those on it, falls below the picture.
 

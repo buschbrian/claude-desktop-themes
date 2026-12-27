@@ -303,7 +303,7 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         float3 lamp = night > .5 ? a.moon.xyz : a.sun.xyz; float ahead = step(0., -lamp.z);
         if (ahead > 0. && lamp.y > 0.) {
             float over = (x - 800. - a.land.w * atan2(lamp.x, -lamp.z)) / (26. + 120. * deep), glint = smoothstep(.25, .8, rip.x * 1.6 + rip.y * 1.4 + long_ * .5);
-            c += (night > .5 ? float3(.62, .7, .86) * a.moon.w : a.glow.rgb * a.glow.w) * exp(-over * over) * (glint * .75 + .1) * smoothstep(0., 10., d) * smoothstep(.05, .1, lamp.y);   // gone once the ridge has it
+            c += (night > .5 ? float3(.62, .7, .86) * a.moon.w : a.glow.rgb * a.glow.w) * exp(-over * over) * (glint * .75 + .1) * smoothstep(0., 10., d) * smoothstep(PLACE == TETONS ? .15 : .05, PLACE == TETONS ? .2 : .1, lamp.y);   // gone once the ridge has it
         }
         c = mix(c, a.fog.rgb, a.fog.w * .55 * exp(-d / 17.) * (.5 + noiseT.sample(tile_, float2(x * .0013 - t * .006, .4 + t * .002)).r));   // breath off the far edge
         float wet = PLACE == ZION ? inside : ground - y;

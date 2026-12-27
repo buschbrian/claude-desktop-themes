@@ -201,7 +201,7 @@ enum Place: Int32 {
         for i in 0..<7 { grown.append(spread(&dice, full: i < 1 ? 1 : i < 4 ? 0.6 : 0.24, bend: i == 0 ? -0.3 : dice.roll(-0.2, 0.2))) }   // 9 the near one, 10 to 12 along the river, the rest small
         func put(_ x: Float, _ y: Float, _ tall: Float, _ kind: Int, mist: Float = 0) {
             let one = Fir(at: [x, y, tall, 0.1 + min(0.7, (y - 698) / 320)], own: [dice.roll(-0.03, 0.03), dice.roll(), mist, dice.roll() < 0.5 ? 0 : 1])
-            let (middle, half) = stream(y); if abs(x - middle) < half * 1.12 + 5 { return }
+            let (middle, half) = stream(y); if abs(x - middle) < half * 1.26 + 6 { return }
             if y < 719 { stand[kind, default: []].append(one) } else { close[kind, default: []].append(one) }
         }
         for row in 0..<4 { for _ in 0..<[190, 160, 100, 60][row] {
@@ -381,10 +381,10 @@ enum Place: Int32 {
     func air(_ look: Look, _ size: CGSize, time: Double, seed: UInt64) -> Air {
         var a = Air(); let night = look.clock.z > 0.5
         // A visit begins at first light or in the afternoon, and by night as the moon climbs or is about to set, so most see something turn.
-        let start = (night ? place == .zion ? [0.47, 0.54] : [0.49, 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
+        let start = (night ? place == .zion ? [0.47, 0.54] : [0.49, place == .tetons ? 0.67 : 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
         func ease(_ a: Float, _ b: Float, _ x: Float) -> Float { let k = min(max((x - a) / (b - a), 0), 1); return k * k * (3 - 2 * k) }
         // The sun rises behind the viewer, onto the face of the mountain, and sets in the picture. Both run farther north than they truly do, to clear the trees.
-        let sun = Vista.stands(slow < 0 ? 98 * slow : 159 * slow, place == .zion ? -7 : -2 + (place == .rainier ? 36 : 14) * ease(-0.3, 0.42, s), place), moon = Vista.stands(night ? (place == .zion ? -186 : -150) + 360 * Float(gone) : 180, place == .rainier ? 36 : place == .tetons ? 14 : -35, place), up = night ? moon.height : sun.height
+        let sun = Vista.stands((slow < 0 ? place == .zion ? 93 : 98 : place == .rainier ? 159 : place == .tetons ? 112 : 93) * slow, place == .zion ? -7 : -2 + (place == .rainier ? 36 : 14) * ease(-0.3, 0.42, s), place), moon = Vista.stands(night ? (place == .zion ? -186 : -150) + 360 * Float(gone) : 180, place == .rainier ? 36 : place == .tetons ? 32 : -35, place), up = night ? moon.height : sun.height
         func way(_ at: (turn: Float, height: Float)) -> SIMD3<Float> { let t = (at.turn - facts.heading) * .pi / 180, h = at.height * .pi / 180; return [sin(t) * cos(h), sin(h), -cos(t) * cos(h)] }
         let (from, to, k) = Vista.hue(night ? Place.dark : place.hues, up); func mix(_ of: (Hue) -> SIMD3<Float>) -> SIMD3<Float> { of(from) + (of(to) - of(from)) * k }
         let t = Float(time), own = Float(seed % 1000), wander = { (n: Float) in 0.5 + 0.5 * sin(t * 0.011 * n + own * n) }
