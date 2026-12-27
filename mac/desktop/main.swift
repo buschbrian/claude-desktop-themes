@@ -156,7 +156,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
     @objc func rest() {
         let plugged = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo().takeRetainedValue()).takeUnretainedValue() as String == kIOPSACPowerValue
         for wall in walls.values {
-            wall.view.preferredFramesPerSecond = plugged ? 60 : 30
+            wall.view.preferredFramesPerSecond = plugged && stage.now?.vista == nil ? 60 : 30   // a place drawn live is more work, and moves slowly
             wall.view.isPaused = stage.now == nil || !moving || !wall.sight.occlusionState.contains(.visible)
         }
         glass.moving = moving
@@ -215,7 +215,7 @@ if !proof, let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningAp
 let app = NSApplication.shared
 app.setActivationPolicy(proof ? .prohibited : .accessory)
 let (stage, loader): (Stage, Loader) = MainActor.assumeIsolated {
-    do { return (try Stage(shader: here("scene", "metal", ".")), try Loader(page: here("quiet-west", "html", "../../live"), script: here("layers", "js", "."))) } catch { print(error); exit(1) }
+    do { return (try Stage(shaders: [here("scene", "metal", "."), here("vista", "metal", ".")]), try Loader(page: here("quiet-west", "html", "../../live"), script: here("layers", "js", "."))) } catch { print(error); exit(1) }
 }
 let desk = MainActor.assumeIsolated { Desk(stage: stage, loader: loader) }
 if proof {

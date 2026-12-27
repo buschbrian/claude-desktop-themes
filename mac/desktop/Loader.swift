@@ -4,7 +4,7 @@ import WebKit
 
 /// One painting in layers, and what is known about it.
 struct Painting {
-    var name = "", title = "", night = false, high: Float = 900, foot = false
+    var name = "", title = "", night = false, high: Float = 900, foot = false, live = false   // live: drawn by Vista, with no picture behind it
     var air: [String: Float] = [:]
     var moon: SIMD2<Float>?, sun: SIMD2<Float>?, lamps: [SIMD2<Float>] = []
     var cloud = SIMD4<Float>(), tint = SIMD4<Float>(1, 1, 1, 0)
@@ -39,6 +39,9 @@ struct Trouble: Error, CustomStringConvertible { let description: String; init(_
 
     /// `fit` gives the size to paint the whole picture at, from how high it is for 1600 across.
     func painting(_ name: String, night: Bool, fit: (Float) -> (Int, Int)) async throws -> Painting {
+        if Vista.has(name) {
+            var out = Painting(); out.name = name; out.night = night; out.title = name.capitalized; out.high = Vista.high; out.live = true; out.air = ["water": 716]; return out
+        }
         let view = try await open()
         let box = try await view.evaluateJavaScript("(SCENES['\(name)']?.svg.match(/viewBox=\"0 0 (\\d+) (\\d+)/) || []).slice(1).map(Number)") as? [Double] ?? []
         guard box.count == 2 else { throw Trouble("No painting called \(name)") }
