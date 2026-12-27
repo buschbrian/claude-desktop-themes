@@ -31,6 +31,8 @@ open ~/Applications/"Quiet West.app"
 
 Everything is in the mountain in the menu bar. **Next Scene** turns to another place now. **Change Scene** sets how often it turns, from every two minutes to each day, when it hangs the same place as Quiet West in the Claude app. Or choose a place to keep. **Start at Login**, in the same menu, has it start with your Mac. If you move the app, turn that off first and on again after. To update it, run `install.sh` again. If it is running, it starts again with the new one. To remove it, turn off **Start at Login**, quit it and delete the app.
 
+**Glass over VS Code**, in the same menu, lets the painting show through the front window of Visual Studio Code, as if that window were frosted glass with a bright rim. Choose **Faint**, **Medium** or **Strong**. It is off to begin with. Nothing in VS Code is changed: the glass is a window of this app that lies on top, lets every click through and follows the other one about. It asks macOS only where windows are, not what is in them. It lies over the words too, so choose a fainter one if they are hard to read. If you share your whole screen, others see it.
+
 It covers your desktop picture and does not change it, so the lock screen and the tint of the menu bar still come from that picture. For a close match, set the same place below.
 
 ## Desktop pictures

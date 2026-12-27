@@ -349,3 +349,36 @@ vertex Lamp car(uint v [[vertex_id]], uint n [[instance_id]], constant Look& u [
     return { place(float2(x, y + 6. + (away ? 1. : 0.)) + on * size, u, screen), on, (away ? float3(1., .2, .12) : float3(1., .93, .78)) * smoothstep(0., .03, s) * smoothstep(1., .97, s) * hidden.x * u.clock.z * smoothstep(.6, 1., u.clock.y) * (1. - u.wind.z) };
 }
 fragment float4 lamp(Lamp in [[stage_in]]) { float r = dot(in.on, in.on); return float4(in.color * (exp(-r * 40.) + .28 * exp(-r * 6.) * smoothstep(1., .6, r)), 0.); }
+
+// MARK: Glass
+
+struct Pane { float4 box, on, light; };   // where it lies on the screen; the screen's size, strength, night; the pointer, seconds, pixels to a point
+
+fragment float4 glass(Flat in [[stage_in]], constant Pane& u [[buffer(0)]], texture2d<float> scene [[texture(0)]]) {
+    float2 size = u.box.zw, p = in.position.xy / u.light.w, half_ = size * .5, q = p - half_;
+    // How far in from the edge of a rounded window, and which way is out.
+    float round_ = 16.; float2 a = abs(q) - half_ + round_; float outside = length(max(a, 0.)) + min(max(a.x, a.y), 0.) - round_, in_ = -outside;
+    if (in_ < -.5) return 0.;
+    float2 n = (a.x > 0. && a.y > 0. ? normalize(a) : a.x > a.y ? float2(1, 0) : float2(0, 1)) * sign(q);
+    // The rim is a lens: near the edge it gathers light from farther in, and parts the colors a little.
+    float k = saturate(1. - in_ / 26.), bend = k * k * (3. - 2. * k) * 46.;
+    float2 at = u.box.xy + p; float blur = mix(1.9, 1.5, k); float3 c;
+    for (int i = 0; i < 3; i++) c[i] = scene.sample(soft_, (at - n * bend * (1. + .16 * float(i - 1))) / u.on.xy, level(blur))[i];
+    if (blur > 1.) {   // softer than a small picture made large
+        float3 more = 0.; float turn = 6.28 * hash2(in.position.xy);
+        for (int i = 0; i < 8; i++) { float r = turn + float(i) * 2.4; more += scene.sample(soft_, (at - n * bend + float2(cos(r), sin(r)) * (1.5 + mix(1., .45, k) * float(i))) / u.on.xy, level(blur)).rgb; }
+        c = mix(c, more / 8., mix(1., .6, k));
+    }
+    float lamp = exp(-length(p - u.light.xy) / 170.);
+    float facing = .5 + .5 * dot(n, normalize(float2(-.55, -.83)));
+    float line = smoothstep(-.5, .4, in_) * smoothstep(1.9, .7, in_), rim = line * (.12 + .5 * pow(facing, 3.) + .2 * pow(1. - facing, 4.) + .55 * lamp) + k * k * k * (.035 + .1 * lamp);
+    float cover = saturate(in_ + .5), s = u.on.z;
+    if (u.on.w > .5) {   // by night it covers only as much as it shines, so the dark takes the light and words stay bright
+        float lum = dot(c, float3(.3, .5, .2)); c = max(mix(float3(lum), c, 1.35), 0.) * (.3 + 3.1 * lum);   // the lit parts come through, and the dark stays dark
+        c = c / (1. + 1.7 * max(c.r, max(c.g, c.b))) * s * (.95 + .6 * k);
+        c = saturate((c + rim * float3(.8, .9, 1.)) * cover + (hash2(in.position.xy) - .5) / 255.);
+        return float4(c, max(c.r, max(c.g, c.b)));
+    }
+    float veil = s * (.3 + .45 * k);
+    return float4(mix(c, float3(1.), .1) * veil + rim, saturate(veil + rim)) * cover;
+}

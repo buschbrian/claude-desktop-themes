@@ -82,7 +82,7 @@ final class Scene {
 @MainActor final class Stage: NSObject, MTKViewDelegate {
     static let fade: Float = 4, long: Float = 3 * 3600   // seconds. A clock that runs on for days would lose its fine steps.
     let device: MTLDevice, queue: MTLCommandQueue, noise: MTLTexture, blank: [MTLTexture]
-    let paint, bit, bird, car: MTLRenderPipelineState, drift: MTLComputePipelineState
+    let paint, bit, bird, car, glass: MTLRenderPipelineState, drift: MTLComputePipelineState
     var now: Scene?, before: Scene?, shown: Float = 1, last: CFTimeInterval = 0, step: Float = 0
 
     init(shader: URL) throws {
@@ -98,7 +98,7 @@ final class Scene {
             c.sourceRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .one; c.destinationRGBBlendFactor = .oneMinusSourceAlpha; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try device.makeRenderPipelineState(descriptor: d)
         }
-        paint = try pipe("cover", "paint"); bit = try pipe("bit", "speck"); bird = try pipe("bird", "feather"); car = try pipe("car", "lamp")
+        paint = try pipe("cover", "paint"); bit = try pipe("bit", "speck"); bird = try pipe("bird", "feather"); car = try pipe("car", "lamp"); glass = try pipe("cover", "glass")
         drift = try device.makeComputePipelineState(function: part("drift"))
 
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Unorm, width: 1024, height: 1024, mipmapped: true)
@@ -193,11 +193,14 @@ final class Scene {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     func draw(in view: MTKView) {
         guard now != nil, let target = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = queue.makeCommandBuffer() else { return }
-        // With more than one screen, only the first to ask in each frame moves the clock.
-        let time = CACurrentMediaTime(), gone = time - last, moved = gone > 0.6 / Double(max(view.preferredFramesPerSecond, 1))
-        if moved { last = time; advance(Float(min(gone, 0.1))) }
-        encode(buffer, to: target, size: view.drawableSize, moved: moved)
+        encode(buffer, to: target, size: view.drawableSize, moved: beat(view.preferredFramesPerSecond))
         buffer.present(drawable); buffer.commit()
+    }
+    /// Moves the clock on. With more than one window, only the first to ask in each frame does, and is told so.
+    func beat(_ fps: Int) -> Bool {
+        let time = CACurrentMediaTime(), gone = time - last
+        guard gone > 0.6 / Double(max(fps, 1)) else { return false }
+        last = time; advance(Float(min(gone, 0.1))); return true
     }
 
     /// Runs the clock on by some seconds and draws one picture, for checking a build.

@@ -12,13 +12,13 @@ import ServiceManagement
 struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
 
 @MainActor final class Desk: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    let stage: Stage, loader: Loader
+    let stage: Stage, loader: Loader, glass: Glass
     var walls: [CGDirectDisplayID: Wall] = [:]
     var places: [[String]] = []
     var item: NSStatusItem?
     var hung = "", wanted = "", sizes: [CGSize] = [], begun: Date?, turn = 0, since = Date(), order: [String] = [], looks: NSKeyValueObservation?
 
-    init(stage: Stage, loader: Loader) { self.stage = stage; self.loader = loader }
+    init(stage: Stage, loader: Loader) { self.stage = stage; self.loader = loader; glass = Glass(stage: stage) }
 
     var kept: String {
         get { UserDefaults.standard.string(forKey: "place") ?? "" }
@@ -28,6 +28,11 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
     var every: Int {
         get { UserDefaults.standard.object(forKey: "every") as? Int ?? 5 }
         set { UserDefaults.standard.set(newValue, forKey: "every") }
+    }
+    /// How strongly the glass over Visual Studio Code shows the painting, or 0 for no glass.
+    var clear: Float {
+        get { UserDefaults.standard.float(forKey: "glass") }
+        set { UserDefaults.standard.set(newValue, forKey: "glass"); glass.strength = newValue }
     }
     var night: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
@@ -45,6 +50,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
         looks = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in DispatchQueue.main.async { self?.choosePlace() } }
         Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.rest(); self?.choosePlace() } }
         hang()
+        glass.strength = clear
     }
 
     // Keeps the painting on each screen that is still there, so plugging one in does not blink the others.
@@ -139,7 +145,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
 
     // MARK: Moving and resting
 
-    var seen: Bool { walls.values.contains { $0.sight.occlusionState.contains(.visible) } }
+    var seen: Bool { glass.shows || walls.values.contains { $0.sight.occlusionState.contains(.visible) } }
     var moving: Bool { !ProcessInfo.processInfo.isLowPowerModeEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     func show() {
@@ -153,6 +159,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
             wall.view.preferredFramesPerSecond = plugged ? 60 : 30
             wall.view.isPaused = stage.now == nil || !moving || !wall.sight.occlusionState.contains(.visible)
         }
+        glass.moving = moving
         if !moving, stage.settle() { for wall in walls.values { wall.view.draw() } }
     }
     // This one can arrive on another thread.
@@ -173,6 +180,9 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
         for n in [2, 5, 10, 30, 60] { add(n == 60 ? "Every Hour" : "Every \(n) Minutes", #selector(turnEvery), n, on: kept.isEmpty && every == n, to: turns) }
         add("Each Day", #selector(turnEvery), 0, on: kept.isEmpty && every == 0, to: turns)
         row.submenu = turns
+        let panes = NSMenu(), pane = menu.addItem(withTitle: "Glass over VS Code", action: nil, keyEquivalent: "")
+        for (title, much) in [("Off", 0), ("Faint", 0.3), ("Medium", 0.55), ("Strong", 0.9)] as [(String, Float)] { add(title, #selector(glaze), much, on: clear == much, to: panes) }
+        pane.submenu = panes
         menu.addItem(.separator())
         for place in places where place.count == 2 { add(place[1], #selector(choose), place[0], on: place[0] == kept, to: menu) }
         menu.addItem(.separator())
@@ -187,6 +197,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
     }
     @objc func skip() { if every == 0 { every = 5 }; kept = ""; wanted = next(); since = Date(); if !wanted.isEmpty { load() } }
     @objc func turnEvery(_ row: NSMenuItem) { every = row.representedObject as? Int ?? 5; kept = ""; since = Date(); choosePlace() }
+    @objc func glaze(_ row: NSMenuItem) { clear = row.representedObject as? Float ?? 0 }
     @objc func choose(_ row: NSMenuItem) { kept = row.representedObject as? String ?? ""; since = Date(); choosePlace() }
     @objc func quit() { NSApp.terminate(nil) }
 }
