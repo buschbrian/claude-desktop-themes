@@ -48,10 +48,11 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
     float3 c = mix(a.low.rgb, a.mid.rgb, smoothstep(0., .42, up)); c = mix(c, a.high.rgb, smoothstep(.25, 1.05, up));
     float2 sun = float2(800. + a.land.w * atan2(a.sun.x, -a.sun.z), LEVEL - a.land.w * asin(a.sun.y)), moon = float2(800. + a.land.w * atan2(a.moon.x, -a.moon.z), LEVEL - a.land.w * asin(a.moon.y));
     if (a.high.w > 0.) {
+        // To the south they turn about the other pole, and the other way.
         // Stars wheel about the pole, which lies off the top at the right. Seen from it, the sky turns like a page.
         float side = (x - 800.) / a.land.w, rise = (LEVEL - y) / a.land.w;
         float3 way = float3(sin(side) * cos(rise), sin(rise), cos(side) * cos(rise)), pole = PLACE == TETONS ? float3(.6136, .6904, .3834) : PLACE == ZION ? float3(.0417, -.6048, .7952) : float3(.3214, .729, .6044), e1 = normalize(cross(float3(0, 1, 0), pole)), e2 = cross(pole, e1);
-        float2 s = float2(dot(way, e1), dot(way, e2)) / (1. + dot(way, pole)); float ca = cos(a.bend.w), sa = PLACE == ZION ? -sin(a.bend.w) : sin(a.bend.w);   // to the south, about the other pole s = float2(s.x * ca - s.y * sa, s.x * sa + s.y * ca);
+        float2 s = float2(dot(way, e1), dot(way, e2)) / (1. + dot(way, pole)); float ca = cos(a.bend.w), sa = PLACE == ZION ? -sin(a.bend.w) : sin(a.bend.w); s = float2(s.x * ca - s.y * sa, s.x * sa + s.y * ca);
         float3 star = 0.; float unit = .5 * a.land.w * a.size.z;   // pixels to a step on that page
         for (int k = 0; k < 3; k++) {
             float grid = k == 0 ? 26. : k == 1 ? 58. : 120.; float2 q = s * grid + float(k) * 7.3, cell = floor(q); float own = hash2(cell + float(k) * 31.);
