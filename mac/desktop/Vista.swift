@@ -396,7 +396,7 @@ enum Place: Int32 {
         a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6)) * (night && place == .zion ? 0.45 : 1)); a.glow = SIMD4(mix { $0.glow }, blaze * west)
         a.leaf = SIMD4(mix { $0.leaf }, night ? 0.35 + 0.65 * ease(-2, 20, moon.height) : 0.3 + 0.7 * ease(-2, 9, up)); a.dim = SIMD4(mix { $0.dim }, 1)
         a.land = [facts.near, facts.far, facts.eye, 1600 / (facts.wide * .pi / 180)]
-        a.more = [facts.lift ?? 1, night ? 1 : ease(7, -1, up), t * 1.9, 0]
+        a.more = [facts.lift ?? 1, night ? 1 : ease(7, -1, up), t * 1.9, { $0.z > 0 ? ease(0, 0.15, abs($0.x)) : 1 }(night ? a.moon : a.sun)]   // the last goes to 0 as the light passes behind the viewer, where it changes sides
         let turn = { (at: Float) in ((at + 360).truncatingRemainder(dividingBy: 360) - self.facts.arc[0]) / (self.facts.arc[1] - self.facts.arc[0]) * 15 }
         a.bend = [turn(night ? moon.turn : sun.turn), sun.height, moon.height, t / Float(Vista.day) * 1.9]
         a.size = [Float(size.width), Float(size.height), look.frame.x / 1600, night && place != .zion ? ease(14, -3, moon.height) * (0.55 + 0.45 * wander(1.7)) : 0]

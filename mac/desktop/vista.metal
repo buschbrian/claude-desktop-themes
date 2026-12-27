@@ -16,7 +16,7 @@ struct Air {
     float4 size;                         // pixels across and down, pixels in a unit, how strong the northern lights are
     float4 walker;                       // where, which way (0 for standing), how far through a step
     float4 ducks;                        // where, which way, 1 if there are any
-    float4 more;                         // how much taller than life the ground stands, how bright the lamps are, how far through a paddle stroke
+    float4 more;                         // how much taller than life the ground stands, how bright the lamps are, how far through a paddle stroke, how much it matters which side the light is on
 };
 static float sq(float v) { return v * v; }   // pow() has no answer below zero
 constexpr sampler crisp_(filter::nearest, address::clamp_to_edge);
@@ -101,7 +101,7 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
         }
     }
     float3 bright = night > .5 ? mix(a.mid.rgb, a.lit.rgb, .55) : mix(a.lit.rgb, float3(1.), .25), dark = mix(a.shade.rgb, a.mid.rgb, night > .5 ? .7 : .55);
-    float2 toward = normalize(lamp - p + .01);
+    float2 toward = normalize(lamp - p + .01) * (PLACE == RAINIER ? 1. : a.more.w);
     if (a.mid.w > 0. && y < 640.) {
         // Mare's tails, drawn out by the wind up there, in a few clean tones.
         float2 q = float2(x * .00026 - t * .0017, y * .0017) + fract(u.bits.w * float2(1., 7.3)), warp = noiseT.sample(tile_, q * .7 + float2(t * .0009, .3)).ba - .5;
@@ -351,7 +351,7 @@ vertex Blade vista_grass(uint v [[vertex_id]], uint n [[instance_id]], constant 
     if (PLACE == ZION) { float2 w_ = float2((at.x - 800.) * 6., 10188.) / (at.y - 700.); thick = mix(.62, noiseT.sample(tile_, w_ * float2(.03, .012), level(1.)).r, smoothstep(725., 830., at.y)); tall = mix(4., 58., saturate((at.y - 716.) / 320.)) * (.35 + .8 * hash1(float(n) * 3.7)) * smoothstep(.9, 1.8, min(landward(at), 2.) + (thick - .5) * 8. - .1) * smoothstep(.35, .6, landward(at)) * smoothstep(.6, 1.1, length((at - float2(1236., 905.)) / float2(120., 34.))); }
     float set = (hash1(float(n) * 5.3) - .5) * .9, bow = set * .7 + bowed(at, own, t, u.wind.x, noiseT);
     float r = bow * (.35 + .65 * s); float2 p = at + tall * s * float2(sin(r), -cos(r)); p.x += side * mix(.75, 1.9, deep) * (1. - s * s) * .8;
-    float dry = step(.74, hash1(float(n) * 8.1 + 1.)), face = saturate(.35 + .5 * own + .5 * bow * sign(a.sun.x));
+    float dry = step(.74, hash1(float(n) * 8.1 + 1.)), face = saturate(.35 + .5 * own + .5 * bow * sign(a.sun.x) * (PLACE == RAINIER ? 1. : a.more.w));
     float3 tip = mix(mix(a.leaf.rgb, a.lit.rgb, .16), a.lit.rgb * float3(.86, .78, .5), dry * .75), c = mix(a.dim.rgb * .8, tip, saturate(s * (.35 + .8 * face)) * (.45 + .55 * a.leaf.w));
     if (PLACE != RAINIER) {   // cured grass, with sage in it
         float3 straw = mix(float3(.93, .77, .43), float3(.8, .62, .34), own), sage = float3(.62, .68, .56); float bush = smoothstep(.5, .56, thick);
