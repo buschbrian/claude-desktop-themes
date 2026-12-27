@@ -20,17 +20,21 @@ W, H, TURNS = 4800, 2700, 16   # looked at finely, and kept at half that, so rid
 URL = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage'
 
 # west, south, east, north and cell in metres of a UTM zone; the viewer; where they look, how wide, how near and far;
-# the row of the level line in a picture 900 high; and the arc the sun and moon can shine from.
-PLACES = {'rainier': dict(zone=26910, box=(582000, 5179500, 598000, 5196500), cell=5, eye=(596887, 5180180), up=4, heading=332, wide=58, near=1500, far=16000, level=700, arc=(45, 315))}
+# the row of the level line in a picture 900 high; how much taller than life it stands; and the arc the sun and moon can shine from.
+PLACES = {
+    'rainier': dict(zone=26910, box=(582000, 5179500, 598000, 5196500), cell=5, eye=(596887, 5180180), up=4, heading=332, wide=58, near=1500, far=16000, level=700, lift=1, arc=(45, 315)),
+    'tetons': dict(zone=26912, box=(505000, 4833500, 529000, 4851500), cell=6, eye=(527092, 4834221), up=4, heading=301.5, wide=40, near=2500, far=23000, level=700, lift=1.3, arc=(45, 325)),
+    'zion': dict(zone=26912, box=(322500, 4111500, 327500, 4122000), cell=2.5, eye=(324809, 4120838), up=6, heading=177, wide=54, near=120, far=9000, level=700, lift=1.05, arc=(60, 300)),
+}
 
 def fetch(folder, name, p):
     """The ground as one grid, north at the top. Asked for in pieces, since the service turns away large ones."""
     kept = folder / f'{name}.npy'
     if kept.exists(): return np.load(kept)
-    x0, y0, x1, y1 = p['box']; size = 1000 * p['cell']
+    x0, y0, x1, y1 = p['box']; size = int(1000 * p['cell'])
     def piece(at):
         x, y = at; file = folder / f'{name}-{x}-{y}.tif'; w, h = min(size, x1 - x), min(size, y1 - y)
-        ask = f"{URL}?bbox={x},{y},{x+w},{y+h}&bboxSR={p['zone']}&imageSR={p['zone']}&size={w // p['cell']},{h // p['cell']}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image"
+        ask = f"{URL}?bbox={x},{y},{x+w},{y+h}&bboxSR={p['zone']}&imageSR={p['zone']}&size={int(w / p['cell'])},{int(h / p['cell'])}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image"
         for wait in range(10):
             z = cv2.imread(str(file), cv2.IMREAD_UNCHANGED) if file.exists() else None
             if z is not None: return z
@@ -54,7 +58,7 @@ def main():
     while d < p['far']: r.append(d); d += max(cell * .7, d * .0008)
     r = np.array(r); az = np.radians(p['heading'] + (np.arange(W) + .5 - W / 2) / W * p['wide']); K = W / np.radians(p['wide'])
     E, N = ex + np.outer(np.sin(az), r), ey + np.outer(np.cos(az), r); zz = sample(z, *rc(E, N))
-    y = K * (zz - eye - r ** 2 / 2 / 6371000 * .87) / r; top = np.maximum.accumulate(y, 1)
+    y = K * (zz - eye - r ** 2 / 2 / 6371000 * .87) / r * p['lift']; top = np.maximum.accumulate(y, 1)
     base = p['level'] / 900 * H; rows = base - (np.arange(H) + .5)
     at = np.stack([np.searchsorted(top[i], rows[::-1])[::-1] for i in range(W)], 1); sky = at >= len(r); at = np.minimum(at, len(r) - 1)
     c = np.broadcast_to(np.arange(W), at.shape); e, n, g = E[c, at], N[c, at], zz[c, at]; hr, hc = rc(e, n)
@@ -62,7 +66,7 @@ def main():
     # Which way the ground faces: its broad shape, with some of the fine kept, so the light falls in washes and not in grain.
     def face(s):
         gy, gx = np.gradient(gaussian_filter(z, s), cell); return sample(gx, hr, hc), -sample(gy, hr, hc)
-    (ax, ay), (bx, by) = face(3), face(.8); sx, sy = .4 * ax + .6 * bx, .4 * ay + .6 * by
+    (ax, ay), (bx, by) = face(3), face(.8); sx, sy = (.4 * ax + .6 * bx) * p['lift'], (.4 * ay + .6 * by) * p['lift']
     k = 1 / np.sqrt(1 + sx ** 2 + sy ** 2); h = np.radians(p['heading']); east, north = -sx * k, -sy * k
     right, ahead = east * np.cos(h) - north * np.sin(h), east * np.sin(h) + north * np.cos(h)
     hollow = sample(gaussian_filter(z, 14) - gaussian_filter(z, 1.5), hr, hc)   # above 0 in gullies, below on ribs
@@ -78,7 +82,7 @@ def main():
     def rise(i):
         a = np.radians(p['arc'][0] + (p['arc'][1] - p['arc'][0]) * i / (TURNS - 1)); best = np.zeros(pg.shape, 'f4')
         for s in steps: best = np.maximum(best, (sample(soft, pr - np.cos(a) * s / cell, pc + np.sin(a) * s / cell) - pg) / s)
-        return np.degrees(np.arctan(best)) / 60 * (1 - bare) + .05 * bare
+        return np.degrees(np.arctan(best * p['lift'])) / 60 * (1 - bare) + .05 * bare
     with ThreadPoolExecutor(6) as pool: up = list(pool.map(rise, range(TURNS)))
     sun = np.vstack([np.hstack(up[i:i + 4]) for i in range(0, TURNS, 4)])
 
@@ -89,7 +93,7 @@ def main():
     cv2.imwrite(str(OUT / f'{name}-land.jpg'), byte(land), fine)
     cv2.imwrite(str(OUT / f'{name}-sun.jpg'), byte(sun), [cv2.IMWRITE_JPEG_QUALITY, 88])
     cv2.imwrite(str(OUT / f'{name}-far.png'), np.clip(far * 65535, 0, 65535).astype('u2'))
-    keep = {k: p[k] for k in ('heading', 'wide', 'near', 'far', 'level', 'arc')}
+    keep = {k: p[k] for k in ('heading', 'wide', 'near', 'far', 'level', 'lift', 'arc')}
     (OUT / f'{name}.json').write_text(json.dumps(keep | {'eye': round(eye, 1), 'ridge': [round(float((base - v) / H * 900), 2) for v in (top[::2, -1] + top[1::2, -1]) / 2]}))
     print(name, 'eye', round(eye), 'highest', round(float(z.max())), 'ridge', round(900 * float(base - top.max()) / H))
 

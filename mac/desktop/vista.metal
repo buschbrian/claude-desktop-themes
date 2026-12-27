@@ -1,6 +1,10 @@
 // A place drawn live and not from a painting: the ground from its real elevation, lit by a sun and moon that move, and
 // everything near it grown here. Joined on after scene.metal, so it shares the noise, the wind and the rings on the water.
 
+// Each place has its own copy of all this, made with its number, so what belongs to the others is left out of it.
+constant int PLACE [[function_constant(0)]];
+constant int RAINIER = 0, TETONS = 1, ZION = 2;
+
 // Vista.swift has the same list.
 struct Air {
     float4 sun, moon;                    // which way each lies: right, up, toward the viewer; and how much light it gives
@@ -12,6 +16,7 @@ struct Air {
     float4 size;                         // pixels across and down, pixels in a unit, how strong the northern lights are
     float4 walker;                       // where, which way (0 for standing), how far through a step
     float4 ducks;                        // where, which way, 1 if there are any
+    float4 more;                         // how much taller than life the ground stands, how bright the lamps are, how far through a paddle stroke
 };
 static float sq(float v) { return v * v; }   // pow() has no answer below zero
 constexpr sampler crisp_(filter::nearest, address::clamp_to_edge);
@@ -26,7 +31,10 @@ static float wash(float v, float n, float soft) {
     float s = v * n, f = fract(s), w = max(fwidth(s) * .75, soft);
     return (floor(s) + smoothstep(.5 - w, .5 + w, f)) / n;
 }
-static float bank(float x) { return 962. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.)); }
+static float bank(float x) {
+    if (PLACE == TETONS) return 972. + 8. * sin(x / 211. + 2.) + 5. * sin(x / 83.) - 74. * exp(-sq((x - 20.) / 300.)) - 64. * exp(-sq((x - 1500.) / 330.));
+    return 962. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.));
+}
 
 // MARK: The sky
 
@@ -37,7 +45,7 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
     if (a.high.w > 0.) {
         // Stars wheel about the pole, which lies off the top at the right. Seen from it, the sky turns like a page.
         float side = (x - 800.) / a.land.w, rise = (LEVEL - y) / a.land.w;
-        float3 way = float3(sin(side) * cos(rise), sin(rise), cos(side) * cos(rise)), pole = float3(.3214, .729, .6044), e1 = normalize(cross(float3(0, 1, 0), pole)), e2 = cross(pole, e1);
+        float3 way = float3(sin(side) * cos(rise), sin(rise), cos(side) * cos(rise)), pole = PLACE == TETONS ? float3(.6136, .6904, .3834) : float3(.3214, .729, .6044), e1 = normalize(cross(float3(0, 1, 0), pole)), e2 = cross(pole, e1);
         float2 s = float2(dot(way, e1), dot(way, e2)) / (1. + dot(way, pole)); float ca = cos(a.bend.w), sa = sin(a.bend.w); s = float2(s.x * ca - s.y * sa, s.x * sa + s.y * ca);
         float3 star = 0.; float unit = .5 * a.land.w * a.size.z;   // pixels to a step on that page
         for (int k = 0; k < 3; k++) {
@@ -99,7 +107,7 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
     if (a.low.w > 0.) {
         // The cap that forms where wind climbs over the summit. It stays where it is while the air runs through it.
         for (int k = 0; k < 4; k++) {
-            float f = float(k), g = 3. - f, wide = (285. - 58. * g) * (1. + .05 * sin(t * .031 + g * 2.)), thick = 33. - 3. * g; float2 o = float2(1092. + 26. * g + 7. * sin(t * .017 + g), 190. - 19. * g - 3. * sin(t * .023 + g * 1.3));   // the top one first, and the rest in front
+            float f = float(k), g = 3. - f, wide = (285. - 58. * g) * (1. + .05 * sin(t * .031 + g * 2.)), thick = 33. - 3. * g; float2 o = float2((PLACE == TETONS ? 1100. : 1092.) + 26. * g + 7. * sin(t * .017 + g), (PLACE == TETONS ? 196. : 190.) - 19. * g - 3. * sin(t * .023 + g * 1.3));   // the top one first, and the rest in front
             float2 q = (p - o) / float2(wide, thick); float ragged = noiseT.sample(tile_, float2(x * .0011 - t * .009, y * .008 + f * .27)).r - .5;
             q.y -= .34 * q.x * q.x - .1; float lens = 1. - (q.x * q.x + (q.y > 0. ? q.y * q.y * 4.5 : q.y * q.y)) + ragged * (.2 + 1.1 * smoothstep(.45, 1., abs(q.x)));
             float seen = smoothstep(0., .22, lens) * smoothstep(g * .2, g * .2 + .3, a.low.w);
@@ -134,7 +142,7 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float3 c = 0.;
     // These are read before any branch, so the washes know how wide a pixel is.
     float3 land = landT.sample(smooth_, uv).rgb; float d = a.land.x * pow(a.land.y / a.land.x, farT.sample(crisp_, uv).r);
-    float side = (x - 800.) / a.land.w, h = a.land.z + d * (LEVEL - y) / a.land.w + d * d * 6.8e-8;
+    float side = (x - 800.) / a.land.w, h = a.land.z + d * (LEVEL - y) / a.land.w / a.more.x + d * d * 6.8e-8;
     float3 wide = landT.sample(soft_, uv, level(4.2)).rgb * 2. - 1.; float broad = 1. - sqrt(max(.02, 1. - wide.r * wide.r - wide.g * wide.g));
     float2 at = float2(sin(side), cos(side)) * d;   // metres to the right and ahead
     float3 n = float3(land.r * 2. - 1., 0., 1. - land.g * 2.); n.y = sqrt(max(.02, 1. - dot(n.xz, n.xz))); float hollow = land.b * 2. - 1.;
@@ -144,7 +152,7 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float step_ = 2048. * d / (a.land.w * a.size.z);
 #define SOFT(k) level(max(0., log2(step_ * (k))))
     float fine = noiseT.sample(tile_, at * .00037, SOFT(.00037)).r - .5, grain = noiseT.sample(tile_, float2(at.x, h * 1.7) * .0011, SOFT(.0011)).g - .5, streak = noiseT.sample(tile_, float2(x * .0085 + y * .0016, y * .0017)).b - .5;
-    float2 under = at + float2(lamp.x, -lamp.z) * max(4600. - h, 0.) / max(lamp.y, .3); float over = noiseT.sample(tile_, under * .000125 - drift_ * 1.6, SOFT(.0002)).b;
+    float2 under = at + float2(lamp.x, -lamp.z) * max((PLACE == TETONS ? 5400. : 4600.) - h, 0.) / max(lamp.y, .3); float over = noiseT.sample(tile_, under * .000125 - drift_ * 1.6, SOFT(.0002)).b;
     float shadow = 1. - smoothstep(.5, .62, over) * (night > .5 ? .35 : .45) * smoothstep(0., 8., height);
     float face = dot(n, lamp), steep = 1. - n.y, light = saturate(face * 1.2 - .12 * lamp.y + .1 - hollow * .35 + grain * .14) * open * shadow;
     float sky = .5 + .5 * n.y - hollow * .55;   // what the sky itself gives, less in the gullies
@@ -161,12 +169,27 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float stand = noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011), SOFT(.006)).r - .5;
     float3 trees = mix(a.dim.rgb * .82, mix(a.dim.rgb, a.leaf.rgb, .55), wash(saturate(light * .55 + stand * 1.7), 4., .08));
     float3 g = mix(grass, trees, wood); g = mix(g, white, snow); g = mix(g, stone, bare * (1. - wood));
+    if (PLACE == TETONS) {
+        // Sagebrush flats, then forest with aspens turning in it, then granite, with old snow where the sun is slow to reach.
+        float rib = noiseT.sample(tile_, float2(at.x * .0021 + at.y * .0009, h * .00042), SOFT(.0021)).g - .5, tufts = noiseT.sample(tile_, float2(at.x * .0075, h * .0052 + at.y * .0007), SOFT(.0075)).r - .5;
+        float toward = saturate(.5 + .62 * dot(n.xz, low_) + .2 * (n.y - .7) - hollow * .5), form = wash(toward, 6., .1);   // even in the shade, one side of a rib is the brighter
+        float edge = h + fine * 520. + tufts * 420. + clamp(hollow, -.5, .5) * 420. - steep * 500., woods_ = 1. - smoothstep(2830., 2880., edge), flat_ = 1. - smoothstep(2085., 2120., h + fine * 60.);
+        float turned = noiseT.sample(tile_, float2(at.x * .00052, h * .0013 + at.y * .0002), SOFT(.0013)).b + tufts * .35 + hollow * .12, aspen = smoothstep(.535, .56, turned) * (1. - smoothstep(2280., 2520., h + fine * 300.));
+        float3 gold = mix(a.shade.rgb * float3(.72, .5, .3), a.lit.rgb * float3(.9, .64, .24), wash(saturate(light * .6 + toward * .3 + tufts * 1.1 + .05), 4., .08)); trees = mix(a.dim.rgb * .58, mix(a.dim.rgb * .92, a.leaf.rgb, .32), wash(saturate(light * .5 + toward * .5 + tufts * .75 - .12), 5., .1));
+        stone = mix(a.shade.rgb * float3(.62, .6, .68) * (.62 + .62 * form), a.lit.rgb * (night > .5 ? float3(.46, .48, .54) : float3(.7, .62, .57)), tone) * (.7 + .36 * low + .34 * (wash(saturate(rib * 1.6 + .5), 3., .12) - .5)) + a.glow.rgb * warm * .1;
+        float3 scree = mix(a.shade.rgb * float3(.7, .69, .74) * (.7 + .5 * form), a.lit.rgb * (night > .5 ? float3(.56, .58, .62) : float3(.8, .76, .68)), tone);
+        g = mix(stone, scree, (1. - smoothstep(.2, .27, steep + grain * .12)) * (1. - smoothstep(3300., 3700., h)));
+        float held = hollow * 1.5 + (h - 3650.) / 2400. + fine * .5 + grain * .5 - steep * .8 + .16; white *= .9 + .22 * form; g = mix(g, white, smoothstep(.0, .035, held) * smoothstep(2900., 3100., h));
+        g = mix(g, mix(trees, gold, aspen), woods_); g = mix(g, mix(a.dim.rgb * 1.1, a.leaf.rgb * float3(1.04, .98, .8), saturate(tone * .8 + fine)), flat_); snow = 0.;
+        float first = (night > .5 ? 0. : 1.) * smoothstep(9., 1., height) * smoothstep(-6., -1., height) * smoothstep(3150. - 260. * max(height, -2.), 3500. - 260. * max(height, -2.), h + tufts * 120.);   // the first light, coming down from the tops
+        g = mix(g, g * .55 + float3(1., .42, .3) * (.2 + .42 * form), first * (1. - .7 * woods_) * smoothstep(-.3, .3, a.sun.z) * .85);
+    }
     if (snow > .5) g += a.lit.rgb * smoothstep(.93, 1., hash2(floor(in.position.xy / 2.))) * light * .05;
 
     // Air between here and there, and mist that lies in the valleys and climbs them.
     float3 air = mix(a.fog.rgb, a.mid.rgb, night > .5 ? .5 : .45); g = mix(g, air, (1. - exp(-max(d - 1800., 0.) / 30000.)) * (night > .5 ? .8 : 1.));
     float2 roll = at * .00012 - drift_ * 1.4; float puff = noiseT.sample(tile_, roll + (noiseT.sample(tile_, roll * 1.7 + drift_, SOFT(.0002)).ba - .5) * .09, SOFT(.00012)).r, wisp = noiseT.sample(tile_, float2(x * .0011 - t * .004, y * .0036 + d * .00002 + t * .0011), level(1.)).g;
-    float lies = 1660. + (puff - .5) * 1500. + (wisp - .5) * 420., deep = smoothstep(lies + 170., lies - 210., h) * a.fog.w;
+    float lies = (PLACE == TETONS ? 2130. : 1660.) + (puff - .5) * 1500. + (wisp - .5) * 420., deep = smoothstep(lies + 170., lies - 210., h) * a.fog.w;
     float3 mist = mix(a.fog.rgb, a.lit.rgb, saturate(.2 + (puff - .45) * 2. + (wisp - .5) * 1.4) * .6 * (.4 + .6 * open)); mist = mix(mist, a.shade.rgb, .3 * smoothstep(.55, .3, puff * .6 + wisp * .4));
     // Most of it goes by where it is seen and not by how high the ground is, or it would take the shape of every hill.
     float ribbon = noiseT.sample(tile_, float2(x * .00062 - t * .0034, y * .0031 + t * .0006), level(1.)).r;
@@ -209,12 +232,19 @@ vertex Needle vista_fir(uint v [[vertex_id]], uint n [[instance_id]], const devi
     float2 q = float2(w.at.x * turn, up);
     q.x += f.own.x * up * up + up * up * (.012 + .014 * sin(t * (.7 + .5 * f.own.y) + own)) * wind;
     float flap = w.at.z * w.at.z * wind; q.y += flap * .006 * sin(t * 2.3 + own + up * 37. + w.at.x * 60.); q.x += flap * .004 * sin(t * 1.9 + own + up * 23.);
+    float sort = PLACE == RAINIER ? 0. : floor(w.face.w * .1 + .1); w.face.w -= sort * 10.;   // 0 for needles, 1 for broad leaves, 2 for their bark
+    if (sort == 1.) q += w.at.z * float2(.0016 * sin(t * (4. + w.face.w * 3.) + w.at.x * 90. + own), .0012 * sin(t * (5. + w.face.w * 2.) + up * 110. + own)) * (.4 + wind);
     float2 p = f.at.xy + float2(q.x, -q.y) * tall;
     float3 lamp = u.clock.z > .5 ? a.moon.xyz : a.sun.xyz, face = normalize(float3(w.face.x * turn, w.face.yz));
     float into = saturate(length(float2(w.at.x, w.at.w)) * 8.5);
     float light = saturate(dot(face, lamp) * .7 + .3) * a.leaf.w * (.35 + .65 * into) + (w.face.w - .5) * .3, step_ = floor(saturate(light) * 5. + .5) / 5.;
     float3 c = mix(a.dim.rgb * (.5 + .45 * into), mix(a.dim.rgb, a.leaf.rgb, .72), step_);
-    c += a.glow.rgb * a.glow.w * .5 * into * smoothstep(.2, 1., -lamp.z) * smoothstep(.6, 1., w.at.z);   // the low sun catches the tips from behind
+    if (sort == 1.) {   // in the fall
+        float s = saturate(dot(face, lamp) * .62 + .34) * a.leaf.w + (w.face.w - .5) * .42 + .07 * sin(t * (2. + w.face.w * 4.) + w.at.x * 140. + up * 90.) * wind; s = floor(saturate(s) * 5. + .5) / 5.;
+        float3 lit = mix(float3(.96, .68, .2), float3(.8, .74, .3), smoothstep(.35, .95, f.own.y)), dark = mix(float3(.62, .33, .14), float3(.4, .42, .2), smoothstep(.35, .95, f.own.y));
+        c = mix(a.shade.rgb * dark * (u.clock.z > .5 ? .8 : .95), a.lit.rgb * lit * (u.clock.z > .5 ? .62 : 1.), u.clock.z > .5 ? .35 + .65 * s : s); into = 1.;
+    } else if (sort == 2.) c = mix(a.shade.rgb * float3(.34, .32, .34), a.lit.rgb * float3(.66, .6, .54), floor(saturate(dot(face, lamp) * .8 + .2) * a.leaf.w * 4. + .5) / 4.) * (.75 + .4 * w.face.w);
+    c += a.glow.rgb * a.glow.w * (sort == 2. ? .12 : .5) * into * smoothstep(.2, 1., -lamp.z) * smoothstep(.6, 1., w.at.z);   // the low sun catches the tips from behind
     c = mix(c, a.fog.rgb, saturate(f.own.z * (1.15 - .45 * up) * (.35 + .65 * a.fog.w)));
     return { pose(p, clamp(.9 - f.at.w * .8 - w.at.w * .05, .01, .99), u, a), c };
 }
@@ -234,9 +264,10 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         float long_ = sin(q.y * 1.35 + t * .9 + sin(q.x * .16 + t * .2) * 1.4) * .5 + sin(q.y * 2.3 - q.x * .11 + t * 1.3) * .3;
         float rough = (.2 + 1. * breeze) * (.5 + .6 * u.wind.x) * smoothstep(0., 14., d); float2 off = float2(rip.x * 6. + long_ * 1.1 * (.3 + deep), rip.y * 13. + long_ * 3. * (.15 + deep)) * rough * (.25 + deep);
         float3 ring = rings(p, u, deep) * smoothstep(0., 10., d); off += ring.xy * 1.6;
-        if (a.ducks.w > 0.) {   // the wake opens behind them
+        if (a.ducks.w > 0. && PLACE == RAINIER) {   // the wake opens behind them
             float2 e = p - a.ducks.xy; float behind = -e.x * a.ducks.z, back = max(behind, 0.), arm = abs(e.y) - back * .085; float wake = step(0., behind) * exp(-back / 130.) * exp(-arm * arm / (3. + back * .04)); off.y += wake * 9.; ring.z += wake * .5;
         }
+        if (a.ducks.w > 0. && PLACE == TETONS) { float2 e = p - a.ducks.xy; float back = max(-e.x * a.ducks.z - 40., 0.), arm = abs(e.y) - 3. - back * .06, wake = step(0., -e.x * a.ducks.z - 40.) * exp(-back / 210.) * exp(-arm * arm / (3. + back * .03)); off.y += wake * 8.; ring.z += wake * .4; }
         float reach = 1.2 * d + .0035 * d * d; float2 from = float2(x + off.x, abs(SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.))), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
         c = 0.; for (int k = -2; k <= 2; k++) c += aboveT.sample(smooth_, uv + float2(.25 * float(k), 1.7 * float(k)) * smear).rgb * (k == 0 ? .3 : abs(k) == 1 ? .22 : .13);
         float3 body = mix(a.dim.rgb, a.high.rgb, .55) * (night > .5 ? .5 : .72); c = mix(c, body, mix(.06, .42, deep * deep) * (1. - .25 * breeze));
@@ -276,10 +307,15 @@ struct Blade { float4 position [[position]]; float3 color; };
 vertex Blade vista_grass(uint v [[vertex_id]], uint n [[instance_id]], constant uint& many [[buffer(2)]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]], texture2d<float> noiseT [[texture(5)]]) {
     float deep, own; float2 at = rooted(n, many, deep, own); float t = u.clock.x, thick = noiseT.sample(tile_, at * float2(.0021, .006), level(1.)).b;
     float tall = mix(17., 50., deep) * (.45 + .75 * hash1(float(n) * 3.7)) * smoothstep(.22, .6, thick + .1), s = float(v / 2) / 5., side = v % 2 ? 1. : -1.;
+    if (PLACE == TETONS) tall *= .72;
     float set = (hash1(float(n) * 5.3) - .5) * .9, bow = set * .7 + bowed(at, own, t, u.wind.x, noiseT);
     float r = bow * (.35 + .65 * s); float2 p = at + tall * s * float2(sin(r), -cos(r)); p.x += side * mix(.75, 1.9, deep) * (1. - s * s) * .8;
     float dry = step(.74, hash1(float(n) * 8.1 + 1.)), face = saturate(.35 + .5 * own + .5 * bow * sign(a.sun.x));
     float3 tip = mix(mix(a.leaf.rgb, a.lit.rgb, .16), a.lit.rgb * float3(.86, .78, .5), dry * .75), c = mix(a.dim.rgb * .8, tip, saturate(s * (.35 + .8 * face)) * (.45 + .55 * a.leaf.w));
+    if (PLACE == TETONS) {   // cured grass, with sage in it
+        float3 straw = mix(float3(.93, .77, .43), float3(.8, .62, .34), own), sage = float3(.62, .68, .56); float bush = smoothstep(.5, .56, thick);
+        float3 lit = a.lit.rgb * mix(straw, sage, bush) * (u.clock.z > .5 ? .6 : .95), dark = a.shade.rgb * mix(float3(.6, .45, .28), float3(.32, .4, .38), bush); c = mix(dark, lit, saturate(s * (.35 + .8 * face)) * (.3 + .7 * a.leaf.w));
+    }
     c += a.glow.rgb * a.glow.w * .28 * s * s;   // light through it from behind
     return { pose(p, .5, u, a), c * mix(1.06, .84, deep) };
 }
@@ -292,6 +328,7 @@ vertex Petal vista_flower(uint v [[vertex_id]], uint n [[instance_id]], constant
     float r = (hash1(float(n) * 5.3) - .5) * .4 + bowed(at, own, u.clock.x, u.wind.x, noiseT) * .8; float2 top = at + tall * float2(sin(r), -cos(r));
     float2 on = float2(v & 1 ? 1. : -1., v & 2 ? 1. : -1.), s = on * size * (kind == 0. ? float2(.62, 1.55) : kind == 1. ? float2(.85, 1.) : float2(.72)); float turn = r * .8;
     float3 c = kind == 0. ? mix(float3(.38, .34, .74), float3(.58, .5, .87), own) : kind == 1. ? mix(float3(.86, .26, .16), float3(.95, .45, .2), own) : kind == 2. ? float3(.98, .96, .92) : float3(.72, .5, .82);
+    if (PLACE == TETONS) { kind = own < .6 ? 2. : 3.; c = kind == 2. ? float3(.97, .8, .22) : float3(.6, .48, .8); size *= .72 * step(.4, patch_); }
     float bright = .5 + .5 * a.leaf.w; c = u.clock.z > .5 ? mix(c * a.lit.rgb * .62, a.dim.rgb, .3) : c * mix(a.shade.rgb, a.lit.rgb, bright) * 1.04;
     return { pose(top + float2(s.x * cos(turn) - s.y * sin(turn), s.x * sin(turn) + s.y * cos(turn)), .5, u, a), on, c, kind, own, bright };
 }
@@ -366,12 +403,78 @@ fragment float4 vista_duck(Body in [[stage_in]], constant Look& u [[buffer(0)]],
     return c;
 }
 
+// MARK: The Tetons
+
+static float blend(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+
+// A horse from the side, facing +x. `own`: its coat, how far its head is down, chance, 1 for the picture of it in the dark.
+fragment float4 vista_horse(Body in [[stage_in]], constant float4& own [[buffer(3)]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]]) {
+    float2 p = in.on * 1.12; float w = fwidth(p.y) * .8, t = u.clock.x + own.z * 60., down = own.y; float4 c = 0.;
+    float light = saturate(.45 + .55 * a.leaf.w * (.5 + .5 * a.sun.y)); float3 coat = own.x < .5 ? float3(.52, .27, .15) : own.x < 1.5 ? float3(.93, .87, .78) : float3(.33, .2, .15), hair = own.x < .5 ? float3(.16, .1, .09) : own.x < 1.5 ? float3(.72, .63, .52) : float3(.12, .09, .1);
+    float3 lit = dressed(coat, light, u, a), dark = dressed(coat * .6, light, u, a), mane = dressed(hair, light, u, a);
+    float shift = .012 * sin(t * .5), lazy = .05 * smoothstep(.2, .8, sin(t * .21));
+    for (int i = 1; i >= 0; i--) {   // the far legs first
+        float3 leg = i ? dark * .8 : dark * 1.12; float o = i ? .1 : 0.;
+        float2 stifle = float2(-.42 + o * .6, .62), hock = float2(-.56 + o + lazy * float(i), .36), pastern = float2(-.52 + o + lazy * float(i), .09); add(c, limb(p, stifle, hock, .13, .055), w, leg); add(c, limb(p, hock, pastern, .048, .032), w, leg); add(c, limb(p, pastern, pastern + float2(.035, -.055), .036, .045), w, mane * .9);
+        float2 elbow = float2(.36 + o * .5, .6), knee = float2(.37 + o * .9 + .03 * down, .34), foot = float2(.355 + o + .05 * down, .09); add(c, limb(p, elbow, knee, .09, .05), w, leg); add(c, limb(p, knee, foot, .043, .03), w, leg); add(c, limb(p, foot, foot + float2(.035, -.055), .035, .045), w, mane * .9);
+    }
+    // The neck swings from the withers; the head hangs from it.
+    float2 withers = float2(.4, .86), poll = mix(float2(.74, 1.3), float2(.88, .4), down) + float2(shift, 0.), nose = poll + mix(float2(.27, -.2), float2(.1, -.33), down);
+    float swish = .16 * sin(t * 1.7) * smoothstep(.1, .8, sin(t * .37)); float2 dock = float2(-.62, .93), mid = float2(-.73 + swish * .3, .68), tip = float2(-.7 + swish, .32); add(c, min(limb(p, dock, mid, .035, .065), limb(p, mid, tip, .065, .02)), w, mane);
+    float body = blend(limb(p, float2(-.4, .8), float2(.33, .78), .225, .2), length((p - float2(-.43, .83)) * float2(1., 1.02)) - .225, .1); body = blend(body, length(p - float2(.36, .8)) - .215, .1);
+    float neck = limb(p, withers + float2(-.02, -.02), poll + float2(-.02, .0), .17, .078); float all = blend(body, neck, .14); float head = blend(limb(p, poll, mix(poll, nose, .45), .083, .085), limb(p, mix(poll, nose, .45), nose, .078, .05), .04);
+    float top = saturate((p.y - .62) * 2.6 - .1), round_ = wash(saturate(top * .8 + .25 - saturate((-all - .1) * -1.2) * .35), 3., .12); add(c, all, w, mix(dark, lit, round_)); add(c, head, w, mix(dark, lit, .72));
+    add(c, limb(p, mix(poll, nose, .8), nose, .05, .044), w, mix(mane, lit, own.x < 1.5 && own.x > .5 ? .6 : .25)); float flick = .02 * step(.97, sin(t * .9)); add(c, limb(p, poll + float2(-.0, .06), poll + float2(.015 - flick, .165), .034, .008), w, lit * .92);
+    float2 along = normalize(poll - withers), over = float2(-along.y, along.x); add(c, limb(p, withers + over * .15 + along * .06, poll + over * .07 + float2(0., .03), .045, .04), w, mane); add(c, limb(p, poll + float2(.03, .06), poll + (nose - poll) * .3 + float2(.02, .02), .03, .018), w, mane);
+    add(c, length(p - mix(poll, nose, .3) - over * .015) - .012, w * .8, float3(.05, .04, .05));
+    return c;
+}
+
+// Someone in a red canoe, going +x. Below it, upside down, what the water shows of it.
+fragment float4 vista_canoe(Body in [[stage_in]], constant float4& own [[buffer(3)]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]]) {
+    float2 p = in.on; float t = u.clock.x; if (own.x > 0.) p.x += .03 * sin(p.y * 26. + t * 2.2) * smoothstep(0., .5, p.y); p.y -= .008 * sin(t * 1.4) * (own.x > 0. ? -1. : 1.);
+    float w = fwidth(p.y) * .8, light = saturate(.45 + .55 * a.leaf.w * (.5 + .5 * a.sun.y)), s = a.more.z; float4 c = 0.;
+    float reach = cos(s), dip = sin(s), lean = .05 * reach; float2 hip = float2(-.16, .13), neck = hip + float2(.06 + lean, .33), head = neck + float2(.03, .1); bool wet = dip < 0.;
+    float2 blade = float2(.17 + .27 * reach, wet ? -.05 : .1 + .12 * dip), grip = neck + float2(.13 + .08 * reach, .03), low = mix(grip, blade, .55);
+    float3 coat = dressed(float3(.22, .42, .46), light, u, a), skin = dressed(float3(.72, .5, .38), light, u, a), red = dressed(float3(.8, .2, .14), light, u, a), wood = dressed(float3(.72, .52, .3), light, u, a);
+    add(c, limb(p, hip, neck - float2(0., .04), .085, .09), w, coat); add(c, limb(p, neck, head, .03, .03), w, skin); add(c, length(p - head - float2(.005, .02)) - .062, w, skin); add(c, limb(p, head + float2(-.12, .05), head + float2(.13, .055), .013, .012), w, dressed(float3(.86, .74, .5), light, u, a)); add(c, max(length(p - head - float2(0., .055)) - .066, -(p.y - head.y - .05)), w, dressed(float3(.9, .78, .54), light, u, a));
+    add(c, limb(p, grip, blade, .012, .012), w, wood); add(c, limb(p, mix(grip, blade, .74), blade, .02, .034), w, wood * .92); add(c, limb(p, neck - float2(0., .05), grip, .034, .026), w, coat * .85); add(c, limb(p, neck - float2(0., .07), low, .036, .026), w, coat * .94);
+    add(c, limb(p, float2(.36, .12), float2(.5, .13), .07, .05), w, dressed(float3(.38, .5, .34), light, u, a));
+    float x = abs(p.x), rim = .12 + .11 * smoothstep(.55, .97, x) * x, keel = -.01 + .2 * smoothstep(.72, .985, x); float hull = max(max(p.y - rim, keel - p.y), x - .97);
+    add(c, hull, w, mix(red * .68, red, smoothstep(.035, .05, p.y - keel))); add(c, abs(p.y - rim) - .008 + step(.965, x), w, wood);
+    if (own.x > 0.) c *= .42 * smoothstep(.75, .1, p.y); else if (wet) c = max(c, float4(1., 1., 1., 1.) * .5 * smoothstep(.09, .02, length((p - float2(blade.x, -.02)) * float2(1., 3.5))));
+    return c;
+}
+
+// The Moulton barn on Mormon Row, seen across the water and a little from the side. Corners are given going round to the right.
+static float beyond(float2 p, float2 a, float2 b) { float2 d = normalize(b - a); return dot(p - a, float2(-d.y, d.x)); }
+static float four(float2 p, float2 a, float2 b, float2 c, float2 d) { return max(max(beyond(p, a, b), beyond(p, b, c)), max(beyond(p, c, d), beyond(p, d, a))); }
+fragment float4 vista_barn(Body in [[stage_in]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]]) {
+    float2 p = in.on * 1.04; float w = fwidth(p.y) * .7, lamp = a.more.y; float4 c = 0.; bool night = u.clock.z > .5; float3 sun = night ? a.moon.xyz : a.sun.xyz, warm = float3(1., .7, .3);
+    // Three ways to face: the gable, the long side, and the roof over it.
+    float front = saturate(.22 + a.leaf.w * .85 * saturate(dot(sun, float3(.45, .2, .87)))), flank = saturate(.16 + a.leaf.w * .8 * saturate(dot(sun, float3(-.87, .2, .45)))), above = saturate(.25 + a.leaf.w * .8 * saturate(dot(sun, float3(-.6, .72, .35))));
+    float plank = hash1(floor(p.x * 46.) + 90.), logs = fract(p.y * 21.), course = fract(p.y * 34.), shingle = hash2(floor(float2(p.x * 40. + floor(p.y * 34.) * .37, p.y * 34.)));
+    float3 boards = dressed(float3(.72, .44, .24) * (.78 + .34 * plank), front, u, a), beams = dressed(float3(.78, .52, .3) * (logs < .24 ? .62 : 1.), front, u, a), side = dressed(float3(.5, .42, .36) * (logs < .28 ? .55 : 1.), flank, u, a), roof = dressed(float3(.6, .52, .46) * (.86 + .22 * shingle) * (course < .2 ? .82 : 1.), above, u, a);
+    float2 peak = float2(.342, .725), kneeR = float2(.505, .57), eaveR = float2(.583, .34), kneeL = float2(.165, .57), eaveL = float2(.083, .345), ridgeB = float2(-.354, .69), kneeB = float2(-.475, .555), eaveB = float2(-.52, .345);
+    add(c, four(p, float2(-1., .23), float2(-.44, .21), float2(-.44, -.03), float2(-1., -.03)), w, side);
+    float lower = max(four(p, float2(-.44, .21), eaveL, eaveR, float2(-.44, -.03)), -1.); lower = min(lower, four(p, eaveR, float2(1., .225), float2(1., -.03), float2(-.44, -.03))); add(c, lower, w, beams);
+    float gable = max(max(beyond(p, kneeL, peak), beyond(p, peak, kneeR)), max(max(beyond(p, kneeR, eaveR), beyond(p, eaveL, kneeL)), .335 - p.y)); add(c, gable, w, boards);
+    add(c, four(p, float2(-1.03, .235), eaveB, eaveL + float2(.02, 0.), float2(-.44, .205)), w, roof * .94);
+    add(c, four(p, kneeB, kneeL, eaveL, eaveB), w, roof * .66); add(c, four(p, ridgeB, peak, kneeL, kneeB), w, roof);
+    float trim = min(min(limb(p, eaveL, kneeL, .009, .009), limb(p, kneeL, peak, .009, .009)), min(limb(p, peak, kneeR, .009, .009), limb(p, kneeR, eaveR, .009, .009))); trim = min(trim, min(limb(p, eaveR, float2(1.03, .222), .011, .011), limb(p, eaveL, float2(-.44, .205), .011, .011))); add(c, trim, w, roof * .55);
+    float2 d = abs(p - float2(.335, .48)) - float2(.042, .052); add(c, max(d.x, d.y), w, mix(boards * .3, warm, lamp)); d = abs(p - float2(.32, .09)) - float2(.062, .12); add(c, max(d.x, d.y), w, mix(beams * .28, warm * (.8 + .4 * smoothstep(.2, 0., p.y)), lamp));
+    for (int k = 0; k < 2; k++) { d = abs(p - float2(k ? .52 : .12, .19)) - float2(.03, .032); add(c, max(d.x, d.y), w, mix(beams * .28, warm, lamp * .9)); }
+    float3 glow = warm * lamp * (.34 * exp(-length((p - float2(.32, .02)) * float2(1., 1.5)) * 4.) + .1 * exp(-length(p - float2(.33, .48)) * 7.)) * smoothstep(1., .7, max(abs(in.on.x), abs(in.on.y - .9)));
+    return float4(c.rgb + glow, c.a);
+}
+
 // MARK: Stones
 
 struct Facet { float4 position [[position]]; float3 color [[flat]]; };
 vertex Facet vista_stone(uint v [[vertex_id]], const device Twig* twigs [[buffer(2)]], constant Look& u [[buffer(0)]], constant Air& a [[buffer(1)]]) {
     Twig w = twigs[v]; float3 lamp = u.clock.z > .5 ? a.moon.xyz : a.sun.xyz; float light = saturate(dot(w.face.xyz, lamp) * .8 + .25) * a.leaf.w, k = floor(light * 4. + .5) / 4.;
     float3 c = mix(a.shade.rgb * float3(.5, .52, .56) * (.75 + .4 * w.face.y), a.lit.rgb * float3(.74, .7, .66), k * .85) * (.9 + .2 * w.face.w);
+    if (w.at.z > 0.) c = mix(a.shade.rgb * float3(.52, .47, .46), a.lit.rgb * float3(.78, .72, .64), k) * (.8 + .3 * w.face.w);   // old wood
     return { pose(w.at.xy, .5, u, a), c };
 }
 fragment float4 vista_facet(Facet in [[stage_in]]) { return float4(in.color, 1.); }

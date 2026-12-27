@@ -20,7 +20,7 @@ struct Life {
     static func of(_ name: String, night: Bool) -> Life {
         var l = Life()
         switch name {
-        case "tetons": l.rings = 3.5; l.plume = 0.8; if night { l.first = (5, 46) } else { l.first = (1, 80); l.birds = 9; l.fly = 250 }
+        case "tetons": l.rings = 3.5; if !night { l.birds = 9; l.fly = 150 }
         case "monument-valley": l.first = (4, 420); l.birds = 2; l.size = 15; l.circling = true; l.fly = 210; l.rays = 0.8; l.storm = 0.75
         case "delicate-arch": l.first = (4, 200); l.birds = 11; l.size = 6; l.fly = 300; l.stars = 18
         case "bristlecone": l.first = (3, 900); l.birds = 5; l.fly = 170; l.plume = 1; l.stars = 24
@@ -88,7 +88,10 @@ final class Scene {
     private let library: MTLLibrary
     private var vistas: [String: Vista] = [:]
 
-    func part(_ name: String) throws -> MTLFunction { guard let f = library.makeFunction(name: name) else { throw Trouble("No \(name) in the shader") }; return f }
+    /// One part of the shader, made for one place, so that no place pays for another.
+    func part(_ name: String, of place: Place) throws -> MTLFunction {
+        let which = MTLFunctionConstantValues(); var n = place.rawValue; which.setConstantValue(&n, type: .int, index: 0); return try library.makeFunction(name: name, constantValues: which)
+    }
 
     init(shaders: [URL]) throws {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { throw Trouble("This Mac has no Metal") }
