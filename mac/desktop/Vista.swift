@@ -37,8 +37,8 @@ private struct Hue {
         Hue(35, [0x3579c4, 0x84b9e6, 0xd9e9f2, 0xf6f5f1, 0x7ba4d6, 0xe2ecf4, 0xffffff, 0x83ad68, 0x33665a], mist: 0.42, blaze: 0),
         Hue(70, [0x2f72c0, 0x7cb4e4, 0xd3e6f2, 0xf3f4f3, 0x86aeda, 0xe4eef5, 0xffffff, 0x86b06a, 0x376b5c], mist: 0.34, blaze: 0)]
     private static let dark = [   // by how high the moon stands
-        Hue(-6, [0x050a1c, 0x0d1c3e, 0x24406b, 0x4f6997, 0x1a2e55, 0x344e7c, 0x7f97c8, 0x2a4d58, 0x0e2231], mist: 0.62, blaze: 0),
-        Hue(3, [0x070f27, 0x142a55, 0x37568a, 0x7f98c4, 0x1c3259, 0x44608f, 0x9db3dd, 0x2f535c, 0x0d2130], mist: 0.66, blaze: 0),
+        Hue(-6, [0x050a1c, 0x0d1c3e, 0x24406b, 0x5f7bab, 0x2a4474, 0x3a5686, 0x7f97c8, 0x2a4d58, 0x0e2231], mist: 0.62, blaze: 0),
+        Hue(3, [0x070f27, 0x142a55, 0x37568a, 0x7f98c4, 0x274170, 0x44608f, 0x9db3dd, 0x2f535c, 0x0d2130], mist: 0.66, blaze: 0),
         Hue(25, [0x0a1534, 0x1a3565, 0x44669a, 0x8fa8d4, 0x1f3863, 0x587aa8, 0xb9cbec, 0x456f70, 0x12293a], mist: 0.62, blaze: 0),
         Hue(70, [0x0b1838, 0x1d3a6c, 0x4a6da1, 0x93add9, 0x213c69, 0x6283b0, 0xb9cbec, 0x4b7675, 0x142d3e], mist: 0.55, blaze: 0)]
 
@@ -81,7 +81,7 @@ private struct Hue {
         for row in 0..<3 {   // the far shore, in ranks, the farthest lost in mist
             for _ in 0..<[250, 210, 130][row] {
                 let x = dice.roll(-20, 1620), middle = exp(-pow((x - 760) / 330, 2)), tall = [Float(92), 76, 58][row] * dice.roll(0.55, 1.2) * (1 - 0.3 * middle) * (0.82 + 0.18 * sin(x * 0.021 + Float(row) * 2))
-                stand[6 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, [Float(699), 701.5, 704][row] + dice.roll(-1.5, 1.5), tall, [Float(0.05), 0.1, 0.16][row] + dice.roll(0, 0.02)], own: [dice.roll(-0.02, 0.02), dice.roll(), [Float(0.62), 0.4, 0.2][row] * dice.roll(0.85, 1.1), dice.roll() < 0.5 ? 0 : 1]))
+                stand[6 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, [Float(699), 701.5, 704][row] + dice.roll(-1.5, 1.5), tall, [Float(0.05), 0.1, 0.16][row] + dice.roll(0, 0.02)], own: [dice.roll(-0.02, 0.02), dice.roll(), [Float(0.48), 0.28, 0.13][row] * dice.roll(0.85, 1.1), dice.roll() < 0.5 ? 0 : 1]))
             }
         }
         for (x, tall) in [(12, 268), (58, 330), (101, 292), (137, 214), (176, 246), (214, 168), (249, 128), (290, 98), (322, 70), (618, 66), (640, 84), (1096, 62), (1282, 92), (1326, 126), (1361, 176), (1402, 226), (1441, 296), (1489, 262), (1531, 342), (1583, 300)] as [(Float, Float)] {
@@ -150,7 +150,7 @@ private struct Hue {
         return out
     }
 
-    static func bank(_ x: Float) -> Float { 946 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2)) }
+    static func bank(_ x: Float) -> Float { 962 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2)) }
 
     /// Stones along the water, in flat faces.
     private static func rubble(_ dice: inout Dice) -> [Twig] {

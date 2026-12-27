@@ -26,7 +26,7 @@ static float wash(float v, float n, float soft) {
     float s = v * n, f = fract(s), w = max(fwidth(s) * .75, soft);
     return (floor(s) + smoothstep(.5 - w, .5 + w, f)) / n;
 }
-static float bank(float x) { return 946. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.)); }
+static float bank(float x) { return 962. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.)); }
 
 // MARK: The sky
 
@@ -83,7 +83,7 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
         c += float3(.55, .66, .9) * a.moon.w * (.34 * exp(-far / 60.) + .16 * exp(-far / 260.));
         if (r < 1.1) {
             float3 n = float3(q, sqrt(max(0., 1. - r * r))); float day = smoothstep(-.12, .3, dot(n, normalize(float3(.55, .25, .75)))), seas = smoothstep(.42, .64, noiseT.sample(tile_, q * .05 + .37).r);
-            c = mix(c, mix(float3(.16, .2, .32), float3(1., .97, .9) * (1. - .2 * seas), day), smoothstep(1.03, .97, r));
+            c = mix(c, mix(c * 1.12 + .015, float3(1., .97, .9) * (1. - .2 * seas), day), smoothstep(1.03, .97, r));
         }
     }
     float3 bright = night > .5 ? mix(a.mid.rgb, a.lit.rgb, .55) : mix(a.lit.rgb, float3(1.), .25), dark = mix(a.shade.rgb, a.mid.rgb, night > .5 ? .7 : .55);
@@ -110,9 +110,9 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
     }
     if (night < .5 && a.sun.y > -.03) {
         // Low, it can be looked at.
-        float glare = a.glow.w; c += a.glow.rgb * (.5 * exp(-far / 38.) + .22 * exp(-far / 130.)) * glare; c = mix(c, float3(1., .97, .88), smoothstep(16.5, 15., far) * step(0., -a.sun.z));
+        float glare = a.glow.w; c += a.glow.rgb * (.5 * exp(-far / 38.) + .22 * exp(-far / 130.)) * glare; c = max(c, float3(1., .98, .9) * smoothstep(17., 15., far) * step(0., -a.sun.z));
         float2 d = p - sun; float turn = atan2(d.y, d.x), beam = noiseT.sample(tile_, float2(turn * .33 + t * .0014, .2 + t * .0019)).r * .6 + noiseT.sample(tile_, float2(turn * .8 - t * .0022, .7)).g * .4;
-        c += a.glow.rgb * smoothstep(.44, .72, beam) * exp(-far / 420.) * smoothstep(0., 150., far) * .2 * glare;
+        c += a.glow.rgb * smoothstep(.44, .72, beam) * exp(-far / 420.) * smoothstep(0., 150., far) * .13 * glare;
     }
     return c;
 }
@@ -155,6 +155,7 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float wood = 1. - smoothstep(1880., 1905., line + (noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011), SOFT(.006)).g - .5) * 420.);
     float2 low_ = normalize(lamp.xz + 1e-4); float warm = saturate(dot(n.xz, low_) * 1.5 + .12) * (night > .5 ? 0. : a.glow.w);   // the bright half of the sky reaches slopes the sun itself does not
     float3 white = mix(mix(a.shade.rgb * mix(.64, 1.12, low), a.glow.rgb, .6 * wash(warm, 4., .12)), a.lit.rgb, tone);
+    white += a.glow.rgb * a.glow.w * .3 * (night > .5 ? 0. : 1.) * smoothstep(2900., 4300., h) * smoothstep(3., -2., height) * (.55 + .45 * low);   // the summit keeps the light longest
     float3 stone = mix(a.shade.rgb * float3(.56, .55, .6), a.lit.rgb * (night > .5 ? float3(.5, .52, .58) : float3(.6, .55, .54)), tone) * (.8 + .34 * low + .7 * streak); stone += a.glow.rgb * warm * .1;
     float3 grass = mix(a.dim.rgb * 1.1, a.leaf.rgb * float3(1.02, .98, .86), tone * .85);
     float stand = noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011), SOFT(.006)).r - .5;
@@ -167,7 +168,9 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float2 roll = at * .00012 - drift_ * 1.4; float puff = noiseT.sample(tile_, roll + (noiseT.sample(tile_, roll * 1.7 + drift_, SOFT(.0002)).ba - .5) * .09, SOFT(.00012)).r, wisp = noiseT.sample(tile_, float2(x * .0011 - t * .004, y * .0036 + d * .00002 + t * .0011), level(1.)).g;
     float lies = 1660. + (puff - .5) * 1500. + (wisp - .5) * 420., deep = smoothstep(lies + 170., lies - 210., h) * a.fog.w;
     float3 mist = mix(a.fog.rgb, a.lit.rgb, saturate(.2 + (puff - .45) * 2. + (wisp - .5) * 1.4) * .6 * (.4 + .6 * open)); mist = mix(mist, a.shade.rgb, .3 * smoothstep(.55, .3, puff * .6 + wisp * .4));
-    float sink = saturate(deep * .82 + smoothstep(610., 712., y + (wisp - .5) * 90.) * .74 * min(a.fog.w * 1.4, 1.)); g = mix(g, mist, sink);
+    // Most of it goes by where it is seen and not by how high the ground is, or it would take the shape of every hill.
+    float ribbon = noiseT.sample(tile_, float2(x * .00062 - t * .0034, y * .0031 + t * .0006), level(1.)).r;
+    float sink = saturate(deep * .2 + smoothstep(640., 712., y + (wisp - .5) * 70.) * .55 * a.fog.w + sq(smoothstep(.46, .74, ribbon)) * exp(-sq((y - 628.) / 44.)) * .62 * a.fog.w); g = mix(g, mist, sink);
 
 #undef SOFT
     if (cover < 1.) {
@@ -234,7 +237,7 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         if (a.ducks.w > 0.) {   // the wake opens behind them
             float2 e = p - a.ducks.xy; float behind = -e.x * a.ducks.z, back = max(behind, 0.), arm = abs(e.y) - back * .085; float wake = step(0., behind) * exp(-back / 130.) * exp(-arm * arm / (3. + back * .04)); off.y += wake * 9.; ring.z += wake * .5;
         }
-        float reach = d + .0108 * d * d; float2 from = float2(x + off.x, abs(SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.))), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
+        float reach = 1.2 * d + .0035 * d * d; float2 from = float2(x + off.x, abs(SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.))), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
         c = 0.; for (int k = -2; k <= 2; k++) c += aboveT.sample(smooth_, uv + float2(.25 * float(k), 1.7 * float(k)) * smear).rgb * (k == 0 ? .3 : abs(k) == 1 ? .22 : .13);
         float3 body = mix(a.dim.rgb, a.high.rgb, .55) * (night > .5 ? .5 : .72); c = mix(c, body, mix(.06, .42, deep * deep) * (1. - .25 * breeze));
         c = mix(c, a.mid.rgb, breeze * .22 * (1. - deep * .5));
