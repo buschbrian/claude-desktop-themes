@@ -12,7 +12,7 @@ import MetalKit
     var strength: Float = 0 { didSet { follow() } }
     var moving = true { didSet { pace() } }
     private(set) var over: CGWindowID = 0
-    private var scene: MTLTexture?, timer: Timer?, busy = Date.distantPast, light = SIMD2<Float>(-999, -999)
+    private var scene: MTLTexture?, timer: Timer?, drawn = "", busy = Date.distantPast, light = SIMD2<Float>(-999, -999)
     var shows: Bool { over != 0 }
 
     init(stage: Stage) {
@@ -28,6 +28,7 @@ import MetalKit
         view.layer?.isOpaque = false; view.preferredFramesPerSecond = 30; view.isPaused = true; view.delegate = self
         window.contentView = view
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(follow), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(follow), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     }
 
     /// Looks for the window and lies down on it. Often while it is being moved, and seldom otherwise.
@@ -35,7 +36,8 @@ import MetalKit
         timer?.invalidate(); timer = nil
         guard strength > 0 else { return leave() }
         defer {
-            timer = Timer.scheduledTimer(withTimeInterval: busy.timeIntervalSinceNow > -0.6 ? 1 / 60 : over == 0 ? 0.5 : 0.1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }
+            let next = Timer(timeInterval: busy.timeIntervalSinceNow > -0.6 ? 1 / 60 : over == 0 ? 0.5 : 0.1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }
+            RunLoop.main.add(next, forMode: .common); timer = next   // also while a menu is open
         }
         let owners = Set(NSRunningApplication.runningApplications(withBundleIdentifier: Glass.app).map { Int($0.processIdentifier) })
         guard stage.now != nil, !owners.isEmpty, let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return leave() }
@@ -50,16 +52,18 @@ import MetalKit
         let id = number(rows[at])
         if over != id || at == 0 || number(rows[at - 1]) != CGWindowID(window.windowNumber) { window.order(.above, relativeTo: Int(id)); over = id }
         pace()
-        if view.isPaused { view.draw() }
+        // Held still, it is only drawn again when something about it has changed.
+        let look = "\(frame) \(strength) \(stage.now.map { "\(ObjectIdentifier($0))" } ?? "")"
+        if view.isPaused, look != drawn { drawn = look; view.draw() }
     }
     static func box(_ row: [String: Any]) -> CGRect? { (row[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
-    private func leave() { over = 0; view.isPaused = true; if window.isVisible { window.orderOut(nil) } }
-    private func pace() { view.isPaused = over == 0 || !moving }
+    private func leave() { over = 0; drawn = ""; view.isPaused = true; if window.isVisible { window.orderOut(nil) } }
+    private func pace() { view.isPaused = over == 0 || !moving; if !view.isPaused { drawn = "" } }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     func draw(in view: MTKView) {
         guard over != 0, let now = stage.now, let screen = window.screen, let target = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = stage.queue.makeCommandBuffer() else { return }
-        encode(buffer, now, to: target, pane: window.frame, on: screen.frame, moved: stage.beat(view.preferredFramesPerSecond))
+        encode(buffer, now, to: target, pane: window.frame, on: screen.frame, moved: moving && stage.beat(view.preferredFramesPerSecond))
         buffer.present(drawable); buffer.commit()
     }
 
