@@ -32,12 +32,12 @@ private struct Hue {
     private static let hues = [   // high, mid, low, light, shade, mist, by the sun, green lit, green dim
         Hue(-7, [0x1b2f5e, 0x5267a1, 0xc99bab, 0x8a97c4, 0x43578f, 0x8792bf, 0xe89a86, 0x3d5a6b, 0x1c3143], mist: 0.8, blaze: 0.35),
         Hue(-1, [0x345a9b, 0x8f9ccb, 0xf4bda9, 0xff9a83, 0x5f74ac, 0xc3b1cc, 0xffab74, 0x60776f, 0x25414d], mist: 0.8, blaze: 0.8),
-        Hue(4, [0x447abd, 0x9fbde0, 0xfbdab5, 0xffcb98, 0x6886bd, 0xe0d0d2, 0xffd08e, 0x8f9d62, 0x2c5151], mist: 0.72, blaze: 1),
-        Hue(12, [0x4685c8, 0x98c3e8, 0xf3e4d0, 0xffeccf, 0x7099cb, 0xe6e4e8, 0xffe6b8, 0x8fae6a, 0x2f5d54], mist: 0.6, blaze: 0.8),
-        Hue(35, [0x3579c4, 0x84b9e6, 0xd9e9f2, 0xffffff, 0x7ba4d6, 0xe2ecf4, 0xffffff, 0x83ad68, 0x33665a], mist: 0.42, blaze: 0),
-        Hue(70, [0x2f72c0, 0x7cb4e4, 0xd3e6f2, 0xffffff, 0x86aeda, 0xe4eef5, 0xffffff, 0x86b06a, 0x376b5c], mist: 0.34, blaze: 0)]
+        Hue(4, [0x4a78bd, 0xb3bbe0, 0xffd2a6, 0xffcb98, 0x6886bd, 0xe0d0d2, 0xffc685, 0x8f9d62, 0x2c5151], mist: 0.72, blaze: 1),
+        Hue(12, [0x4685c8, 0x98c3e8, 0xf5e2cb, 0xffeccf, 0x7099cb, 0xe6e4e8, 0xffdca6, 0x8fae6a, 0x2f5d54], mist: 0.6, blaze: 0.7),
+        Hue(35, [0x3579c4, 0x84b9e6, 0xd9e9f2, 0xf6f5f1, 0x7ba4d6, 0xe2ecf4, 0xffffff, 0x83ad68, 0x33665a], mist: 0.42, blaze: 0),
+        Hue(70, [0x2f72c0, 0x7cb4e4, 0xd3e6f2, 0xf3f4f3, 0x86aeda, 0xe4eef5, 0xffffff, 0x86b06a, 0x376b5c], mist: 0.34, blaze: 0)]
     private static let dark = [   // by how high the moon stands
-        Hue(-6, [0x050a1c, 0x0d1c3e, 0x24406b, 0x4a6390, 0x152647, 0x2d4570, 0x7f97c8, 0x21404b, 0x0a1a28], mist: 0.62, blaze: 0),
+        Hue(-6, [0x050a1c, 0x0d1c3e, 0x24406b, 0x4f6997, 0x1a2e55, 0x344e7c, 0x7f97c8, 0x2a4d58, 0x0e2231], mist: 0.62, blaze: 0),
         Hue(3, [0x070f27, 0x142a55, 0x37568a, 0x7f98c4, 0x1c3259, 0x44608f, 0x9db3dd, 0x2f535c, 0x0d2130], mist: 0.66, blaze: 0),
         Hue(25, [0x0a1534, 0x1a3565, 0x44669a, 0x8fa8d4, 0x1f3863, 0x587aa8, 0xb9cbec, 0x456f70, 0x12293a], mist: 0.62, blaze: 0),
         Hue(70, [0x0b1838, 0x1d3a6c, 0x4a6da1, 0x93add9, 0x213c69, 0x6283b0, 0xb9cbec, 0x4b7675, 0x142d3e], mist: 0.55, blaze: 0)]
@@ -79,10 +79,9 @@ private struct Hue {
         kinds = try grown.map { (try buffer($0), $0.count) }
         var stand: [Int: [Fir]] = [:], close: [Int: [Fir]] = [:]
         for row in 0..<3 {   // the far shore, in ranks, the farthest lost in mist
-            for _ in 0..<[95, 70, 34][row] {
-                let x = dice.roll(-20, 1620), middle = exp(-pow((x - 760) / 330, 2)), tall = [Float(34), 48, 62][row] * dice.roll(0.55, 1.25) * (1 - 0.35 * middle)
-                if row == 2, middle > 0.45, dice.roll() < 0.6 { continue }
-                stand[6 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, [Float(699), 701.5, 704][row] + dice.roll(-1.5, 1.5), tall, [Float(0.05), 0.1, 0.16][row] + dice.roll(0, 0.02)], own: [dice.roll(-0.02, 0.02), dice.roll(), [Float(0.86), 0.6, 0.34][row] * dice.roll(0.85, 1.1), dice.roll() < 0.5 ? 0 : 1]))
+            for _ in 0..<[250, 210, 130][row] {
+                let x = dice.roll(-20, 1620), middle = exp(-pow((x - 760) / 330, 2)), tall = [Float(92), 76, 58][row] * dice.roll(0.55, 1.2) * (1 - 0.3 * middle) * (0.82 + 0.18 * sin(x * 0.021 + Float(row) * 2))
+                stand[6 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, [Float(699), 701.5, 704][row] + dice.roll(-1.5, 1.5), tall, [Float(0.05), 0.1, 0.16][row] + dice.roll(0, 0.02)], own: [dice.roll(-0.02, 0.02), dice.roll(), [Float(0.62), 0.4, 0.2][row] * dice.roll(0.85, 1.1), dice.roll() < 0.5 ? 0 : 1]))
             }
         }
         for (x, tall) in [(12, 268), (58, 330), (101, 292), (137, 214), (176, 246), (214, 168), (249, 128), (290, 98), (322, 70), (618, 66), (640, 84), (1096, 62), (1282, 92), (1326, 126), (1361, 176), (1402, 226), (1441, 296), (1489, 262), (1531, 342), (1583, 300)] as [(Float, Float)] {
@@ -151,7 +150,7 @@ private struct Hue {
         return out
     }
 
-    static func bank(_ x: Float) -> Float { 922 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2)) }
+    static func bank(_ x: Float) -> Float { 946 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2)) }
 
     /// Stones along the water, in flat faces.
     private static func rubble(_ dice: inout Dice) -> [Twig] {
@@ -186,17 +185,17 @@ private struct Hue {
 
     func air(_ look: Look, _ size: CGSize, time: Double, seed: UInt64) -> Air {
         var a = Air(); let night = look.clock.z > 0.5
-        // A visit begins at first light or in the afternoon, so most see the sun rise or set.
-        let start = (night ? [0.52, 0.8] : [0.045, 0.7])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
+        // A visit begins at first light or in the afternoon, and by night as the moon climbs or is about to set, so most see something turn.
+        let start = (night ? [0.52, 0.765] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
         func ease(_ a: Float, _ b: Float, _ x: Float) -> Float { let k = min(max((x - a) / (b - a), 0), 1); return k * k * (3 - 2 * k) }
-        // The sun rises behind the viewer, onto the face of the mountain, and sets in the picture.
-        let sun = Vista.stands(slow < 0 ? 98 * slow : 145 * slow, -2 + 32 * ease(0.15, 0.92, s)), moon = Vista.stands(night ? -150 + 340 * Float(gone) : 180, 27.5), up = night ? moon.height : sun.height
+        // The sun rises behind the viewer, onto the face of the mountain, and sets in the picture. Both run farther north than they truly do, to clear the trees.
+        let sun = Vista.stands(slow < 0 ? 98 * slow : 159 * slow, -2 + 36 * ease(-0.3, 0.42, s)), moon = Vista.stands(night ? -150 + 340 * Float(gone) : 180, 36), up = night ? moon.height : sun.height
         func way(_ at: (turn: Float, height: Float)) -> SIMD3<Float> { let t = (at.turn - facts.heading) * .pi / 180, h = at.height * .pi / 180; return [sin(t) * cos(h), sin(h), -cos(t) * cos(h)] }
         let (from, to, k) = Vista.hue(night ? Vista.dark : Vista.hues, up); func mix(_ of: (Hue) -> SIMD3<Float>) -> SIMD3<Float> { of(from) + (of(to) - of(from)) * k }
         let t = Float(time), own = Float(seed % 1000), wander = { (n: Float) in 0.5 + 0.5 * sin(t * 0.011 * n + own * n) }
         let blaze = from.blaze + (to.blaze - from.blaze) * k, west = Float(slow > 0 ? 1 : 0.82)
         a.sun = SIMD4(way(sun), night ? 0 : ease(-4, 6, up)); a.moon = SIMD4(way(moon), ease(-2, 10, moon.height))
-        a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, ease(0.3, 0.75, wander(0.8)) * (night ? 0.8 : 1))
+        a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
         a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6))); a.glow = SIMD4(mix { $0.glow }, blaze * west)
         a.leaf = SIMD4(mix { $0.leaf }, night ? 0.35 + 0.65 * ease(-2, 20, moon.height) : 0.3 + 0.7 * ease(-2, 9, up)); a.dim = SIMD4(mix { $0.dim }, 1)
         a.land = [facts.near, facts.far, facts.eye, 1600 / (facts.wide * .pi / 180)]

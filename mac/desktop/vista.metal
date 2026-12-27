@@ -14,6 +14,7 @@ struct Air {
     float4 ducks;                        // where, which way, 1 if there are any
 };
 static float sq(float v) { return v * v; }   // pow() has no answer below zero
+constexpr sampler crisp_(filter::nearest, address::clamp_to_edge);
 constant float SHORE = 716., LEVEL = 700.;
 
 static float2 units(float2 pixel, constant Look& u) { return (pixel + u.frame.zw) / u.frame.xy * float2(1600., u.land.w); }
@@ -25,7 +26,7 @@ static float wash(float v, float n, float soft) {
     float s = v * n, f = fract(s), w = max(fwidth(s) * .75, soft);
     return (floor(s) + smoothstep(.5 - w, .5 + w, f)) / n;
 }
-static float bank(float x) { return 922. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.)); }
+static float bank(float x) { return 946. + 12. * sin(x / 187.) + 7. * sin(x / 71. + 1.) - 88. * exp(-sq((x - 1560.) / 290.)) - 60. * exp(-sq((x + 10.) / 270.)); }
 
 // MARK: The sky
 
@@ -111,7 +112,7 @@ static float3 heavens(float2 p, constant Look& u, constant Air& a, texture2d<flo
         // Low, it can be looked at.
         float glare = a.glow.w; c += a.glow.rgb * (.5 * exp(-far / 38.) + .22 * exp(-far / 130.)) * glare; c = mix(c, float3(1., .97, .88), smoothstep(16.5, 15., far) * step(0., -a.sun.z));
         float2 d = p - sun; float turn = atan2(d.y, d.x), beam = noiseT.sample(tile_, float2(turn * .33 + t * .0014, .2 + t * .0019)).r * .6 + noiseT.sample(tile_, float2(turn * .8 - t * .0022, .7)).g * .4;
-        c += a.glow.rgb * smoothstep(.44, .72, beam) * exp(-far / 420.) * smoothstep(0., 150., far) * .3 * glare;
+        c += a.glow.rgb * smoothstep(.44, .72, beam) * exp(-far / 420.) * smoothstep(0., 150., far) * .2 * glare;
     }
     return c;
 }
@@ -132,39 +133,43 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
     float2 uv = float2(x / 1600., y / 900.), drift_ = float2(t * .0022, t * .0007);
     float3 c = 0.;
     // These are read before any branch, so the washes know how wide a pixel is.
-    float3 land = landT.sample(smooth_, uv).rgb; float d = a.land.x * pow(a.land.y / a.land.x, farT.sample(smooth_, uv).r);
+    float3 land = landT.sample(smooth_, uv).rgb; float d = a.land.x * pow(a.land.y / a.land.x, farT.sample(crisp_, uv).r);
     float side = (x - 800.) / a.land.w, h = a.land.z + d * (LEVEL - y) / a.land.w + d * d * 6.8e-8;
     float3 wide = landT.sample(soft_, uv, level(4.2)).rgb * 2. - 1.; float broad = 1. - sqrt(max(.02, 1. - wide.r * wide.r - wide.g * wide.g));
     float2 at = float2(sin(side), cos(side)) * d;   // metres to the right and ahead
     float3 n = float3(land.r * 2. - 1., 0., 1. - land.g * 2.); n.y = sqrt(max(.02, 1. - dot(n.xz, n.xz))); float hollow = land.b * 2. - 1.;
     float3 lamp = night > .5 ? a.moon.xyz : a.sun.xyz; float height = night > .5 ? a.bend.z : a.bend.y;
     float dip = 57.3 * sqrt(max(h - 900., 0.) / 3185500.), open = clears(sunT, uv, a.bend.x, height + dip, 1.1);
-    float fine = noiseT.sample(tile_, at * .00037).r - .5, grain = noiseT.sample(tile_, float2(at.x, h * 1.7) * .0011).g - .5, streak = noiseT.sample(tile_, float2(x * .0085 + y * .0016, y * .0017)).b - .5;
-    float2 under = at + float2(lamp.x, -lamp.z) * max(4600. - h, 0.) / max(lamp.y, .3); float over = noiseT.sample(tile_, under * .000068 - drift_ * 1.6).b;
-    float shadow = 1. - smoothstep(.5, .62, over) * (night > .5 ? .5 : .72) * smoothstep(0., 8., height);
+    // How soft to read the noise is worked out from the distance. Left to the chip, it goes wrong along every crest, where the distance jumps.
+    float step_ = 2048. * d / (a.land.w * a.size.z);
+#define SOFT(k) level(max(0., log2(step_ * (k))))
+    float fine = noiseT.sample(tile_, at * .00037, SOFT(.00037)).r - .5, grain = noiseT.sample(tile_, float2(at.x, h * 1.7) * .0011, SOFT(.0011)).g - .5, streak = noiseT.sample(tile_, float2(x * .0085 + y * .0016, y * .0017)).b - .5;
+    float2 under = at + float2(lamp.x, -lamp.z) * max(4600. - h, 0.) / max(lamp.y, .3); float over = noiseT.sample(tile_, under * .000125 - drift_ * 1.6, SOFT(.0002)).b;
+    float shadow = 1. - smoothstep(.5, .62, over) * (night > .5 ? .35 : .45) * smoothstep(0., 8., height);
     float face = dot(n, lamp), steep = 1. - n.y, light = saturate(face * 1.2 - .12 * lamp.y + .1 - hollow * .35 + grain * .14) * open * shadow;
     float sky = .5 + .5 * n.y - hollow * .55;   // what the sky itself gives, less in the gullies
     float tone = wash(saturate(light), 6., .1), low = wash(saturate(sky * .9 - .1 + fine * .3), 5., .12);
 
     // What the ground is made of: forest, then meadow, then snow, with rock wherever it is too steep to hold any.
-    float line = h + fine * 620. + grain * 260. - hollow * 260., snow = smoothstep(1905., 1945., line - steep * 330.), bare = smoothstep(.375, .4, steep + grain * .1 + streak * .34 - hollow * .16) * smoothstep(.2, .27, broad + streak * .1);
-    float wood = 1. - smoothstep(1790., 1815., line + (noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011)).g - .5) * 420.);
+    float line = h + fine * 620. + grain * 260. - clamp(hollow, -.25, 1.) * 160., snow = smoothstep(1925., 1965., line - steep * 330.) * smoothstep(1800., 1900., h), bare = smoothstep(.425, .45, broad * .95 + steep * .5 + streak * .16 - hollow * .12);
+    float wood = 1. - smoothstep(1880., 1905., line + (noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011), SOFT(.006)).g - .5) * 420.);
     float2 low_ = normalize(lamp.xz + 1e-4); float warm = saturate(dot(n.xz, low_) * 1.5 + .12) * (night > .5 ? 0. : a.glow.w);   // the bright half of the sky reaches slopes the sun itself does not
-    float3 white = mix(mix(a.shade.rgb * mix(.76, 1.08, low), a.glow.rgb, .6 * wash(warm, 4., .12)), a.lit.rgb, tone);
-    float3 stone = mix(a.shade.rgb * float3(.56, .55, .6), a.lit.rgb * (night > .5 ? float3(.5, .52, .58) : float3(.66, .56, .5)), tone) * (.8 + .34 * low + .7 * streak); stone += a.glow.rgb * warm * .1;
+    float3 white = mix(mix(a.shade.rgb * mix(.64, 1.12, low), a.glow.rgb, .6 * wash(warm, 4., .12)), a.lit.rgb, tone);
+    float3 stone = mix(a.shade.rgb * float3(.56, .55, .6), a.lit.rgb * (night > .5 ? float3(.5, .52, .58) : float3(.6, .55, .54)), tone) * (.8 + .34 * low + .7 * streak); stone += a.glow.rgb * warm * .1;
     float3 grass = mix(a.dim.rgb * 1.1, a.leaf.rgb * float3(1.02, .98, .86), tone * .85);
-    float stand = noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011)).r - .5;
-    float3 trees = mix(a.dim.rgb * .82, mix(a.dim.rgb, a.leaf.rgb, .55), wash(saturate(light * .7 + stand * 1.3), 4., .08));
+    float stand = noiseT.sample(tile_, float2(at.x * .0045, h * .009 + at.y * .0011), SOFT(.006)).r - .5;
+    float3 trees = mix(a.dim.rgb * .82, mix(a.dim.rgb, a.leaf.rgb, .55), wash(saturate(light * .55 + stand * 1.7), 4., .08));
     float3 g = mix(grass, trees, wood); g = mix(g, white, snow); g = mix(g, stone, bare * (1. - wood));
     if (snow > .5) g += a.lit.rgb * smoothstep(.93, 1., hash2(floor(in.position.xy / 2.))) * light * .05;
 
     // Air between here and there, and mist that lies in the valleys and climbs them.
     float3 air = mix(a.fog.rgb, a.mid.rgb, night > .5 ? .5 : .45); g = mix(g, air, (1. - exp(-max(d - 1800., 0.) / 30000.)) * (night > .5 ? .8 : 1.));
-    float2 roll = at * .00012 - drift_ * 1.4; float puff = noiseT.sample(tile_, roll + (noiseT.sample(tile_, roll * 1.7 + drift_).ba - .5) * .09).r, wisp = noiseT.sample(tile_, float2(x * .0011 - t * .004, y * .0036 + d * .00002 + t * .0011)).g;
-    float lies = 1760. + (puff - .5) * 1500. + (wisp - .5) * 420., deep = smoothstep(lies + 170., lies - 210., h) * a.fog.w;
+    float2 roll = at * .00012 - drift_ * 1.4; float puff = noiseT.sample(tile_, roll + (noiseT.sample(tile_, roll * 1.7 + drift_, SOFT(.0002)).ba - .5) * .09, SOFT(.00012)).r, wisp = noiseT.sample(tile_, float2(x * .0011 - t * .004, y * .0036 + d * .00002 + t * .0011), level(1.)).g;
+    float lies = 1660. + (puff - .5) * 1500. + (wisp - .5) * 420., deep = smoothstep(lies + 170., lies - 210., h) * a.fog.w;
     float3 mist = mix(a.fog.rgb, a.lit.rgb, saturate(.2 + (puff - .45) * 2. + (wisp - .5) * 1.4) * .6 * (.4 + .6 * open)); mist = mix(mist, a.shade.rgb, .3 * smoothstep(.55, .3, puff * .6 + wisp * .4));
-    float sink = saturate(deep * .82 + smoothstep(560., 700., y + (wisp - .5) * 120.) * .84 * min(a.fog.w * 1.4, 1.)); g = mix(g, mist, sink);
+    float sink = saturate(deep * .82 + smoothstep(610., 712., y + (wisp - .5) * 90.) * .74 * min(a.fog.w * 1.4, 1.)); g = mix(g, mist, sink);
 
+#undef SOFT
     if (cover < 1.) {
         c = heavens(p, u, a, noiseT);
         // Snow lifted off the ridge.
@@ -224,12 +229,12 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         float2 q = float2((x - 800.) / (d + 26.) * 34., 2900. / (d + 26.)); float breeze = smoothstep(.47, .66, noiseT.sample(tile_, float2(q.x * .006 - t * .004, q.y * .009 + t * .003)).b);
         float2 rip = noiseT.sample(tile_, q * float2(.0045, .045) + float2(t * .004, t * .011)).rg + noiseT.sample(tile_, q * float2(.0095, .083) - float2(t * .007, -t * .013)).ba - 1.;
         float long_ = sin(q.y * 1.35 + t * .9 + sin(q.x * .16 + t * .2) * 1.4) * .5 + sin(q.y * 2.3 - q.x * .11 + t * 1.3) * .3;
-        float rough = (.35 + 1.3 * breeze) * (.5 + .6 * u.wind.x) * smoothstep(0., 14., d); float2 off = float2(rip.x * 6. + long_ * 1.1, rip.y * 13. + long_ * 3.) * rough * (.25 + deep);
+        float rough = (.2 + 1. * breeze) * (.5 + .6 * u.wind.x) * smoothstep(0., 14., d); float2 off = float2(rip.x * 6. + long_ * 1.1 * (.3 + deep), rip.y * 13. + long_ * 3. * (.15 + deep)) * rough * (.25 + deep);
         float3 ring = rings(p, u, deep) * smoothstep(0., 10., d); off += ring.xy * 1.6;
         if (a.ducks.w > 0.) {   // the wake opens behind them
             float2 e = p - a.ducks.xy; float behind = -e.x * a.ducks.z, back = max(behind, 0.), arm = abs(e.y) - back * .085; float wake = step(0., behind) * exp(-back / 130.) * exp(-arm * arm / (3. + back * .04)); off.y += wake * 9.; ring.z += wake * .5;
         }
-        float reach = d + .0089 * d * d; float2 from = float2(x + off.x, SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.)), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
+        float reach = d + .0108 * d * d; float2 from = float2(x + off.x, abs(SHORE - 1. - max(reach + off.y * (1. + deep * 1.6), 0.))), uv = onto(from, u) / a.size.xy; float smear = (1.2 + 7. * breeze) * deep * rough / 1600.;
         c = 0.; for (int k = -2; k <= 2; k++) c += aboveT.sample(smooth_, uv + float2(.25 * float(k), 1.7 * float(k)) * smear).rgb * (k == 0 ? .3 : abs(k) == 1 ? .22 : .13);
         float3 body = mix(a.dim.rgb, a.high.rgb, .55) * (night > .5 ? .5 : .72); c = mix(c, body, mix(.06, .42, deep * deep) * (1. - .25 * breeze));
         c = mix(c, a.mid.rgb, breeze * .22 * (1. - deep * .5));
@@ -239,11 +244,11 @@ fragment float4 vista_lake(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         float3 lamp = night > .5 ? a.moon.xyz : a.sun.xyz; float ahead = step(0., -lamp.z);
         if (ahead > 0. && lamp.y > 0.) {
             float over = (x - 800. - a.land.w * atan2(lamp.x, -lamp.z)) / (26. + 120. * deep), glint = smoothstep(.25, .8, rip.x * 1.6 + rip.y * 1.4 + long_ * .5);
-            c += (night > .5 ? float3(.62, .7, .86) * a.moon.w : a.glow.rgb * a.glow.w) * exp(-over * over) * (glint * .75 + .1) * smoothstep(0., 10., d);
+            c += (night > .5 ? float3(.62, .7, .86) * a.moon.w : a.glow.rgb * a.glow.w) * exp(-over * over) * (glint * .75 + .1) * smoothstep(0., 10., d) * smoothstep(.05, .1, lamp.y);   // gone once the ridge has it
         }
         c = mix(c, a.fog.rgb, a.fog.w * .55 * exp(-d / 17.) * (.5 + noiseT.sample(tile_, float2(x * .0013 - t * .006, .4 + t * .002)).r));   // breath off the far edge
         float wet = ground - y; c = mix(c, a.dim.rgb * .8, .6 * exp(-max(wet, 0.) / 9.));
-        c = mix(c, mix(a.low.rgb, a.lit.rgb, .5), .5 * smoothstep(1.1, .2, abs(wet - 2.6 - 1.3 * sin(x * .05 + t * .8) - .8 * sin(x * .13 - t * 1.1))));
+        c = mix(c, mix(a.low.rgb, a.lit.rgb, .5), .22 * smoothstep(1.1, .2, abs(wet - 2.6 - 1.3 * sin(x * .05 + t * .8) - .8 * sin(x * .13 - t * 1.1))));
     }
     if (dry > 0.) {
         float into = (y - ground) / 120., mottle = noiseT.sample(tile_, p * float2(.0032, .011)).r - .5;

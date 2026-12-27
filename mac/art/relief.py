@@ -6,7 +6,7 @@ keeps which way its ground faces, how far off it is, and how high the sun must s
     uv run --with numpy --with scipy --with opencv-python-headless python relief.py <folder for elevation> [place]
 
 Elevation comes from the USGS 3D Elevation Program, which is public, and is kept in the folder given for next time.
-Writes desktop/relief/<place>-{land,sun}.jpg, -far.png and .json.
+Writes ../desktop/relief/<place>-{land,sun}.jpg, -far.png and .json.
 """
 import json, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -68,17 +68,22 @@ def main():
     hollow = sample(gaussian_filter(z, 14) - gaussian_filter(z, 1.5), hr, hc)   # above 0 in gullies, below on ribs
     land = np.stack([hollow / 60 + .5, ahead / 2 + .5, right / 2 + .5], 2); land[sky] = .5; land = cv2.resize(land.astype('f4'), (W // 2, H // 2), interpolation=cv2.INTER_AREA)
 
+    # Ground nearer than the view begins has no shape of its own, so it is let go flat, and mist hides it.
+    lost = cv2.GaussianBlur((at == 0).astype('f4'), (0, 0), W / 80); lost = np.clip(lost * 2, 0, 1); ease = cv2.resize(lost, (W // 2, H // 2), interpolation=cv2.INTER_AREA)[..., None]; land = land * (1 - ease) + .5 * ease
+
     # How high the sun must be, in each of some directions, to clear the ground on that side.
     small = (W // 4, H // 4); pick = lambda a: cv2.resize(a.astype('f4'), small, interpolation=cv2.INTER_NEAREST)
     pr, pc, pg = pick(hr), pick(hc), pick(g); soft = gaussian_filter(z, 1.2); steps = [25 * 1.17 ** i for i in range(37)]
+    bare = cv2.resize(lost, small, interpolation=cv2.INTER_AREA)
     def rise(i):
         a = np.radians(p['arc'][0] + (p['arc'][1] - p['arc'][0]) * i / (TURNS - 1)); best = np.zeros(pg.shape, 'f4')
         for s in steps: best = np.maximum(best, (sample(soft, pr - np.cos(a) * s / cell, pc + np.sin(a) * s / cell) - pg) / s)
-        return np.degrees(np.arctan(best)) / 60
+        return np.degrees(np.arctan(best)) / 60 * (1 - bare) + .05 * bare
     with ThreadPoolExecutor(6) as pool: up = list(pool.map(rise, range(TURNS)))
     sun = np.vstack([np.hstack(up[i:i + 4]) for i in range(0, TURNS, 4)])
 
-    far = np.log(cv2.resize(r[at].astype('f4'), (W // 2, H // 2), interpolation=cv2.INTER_AREA) / p['near']) / np.log(p['far'] / p['near'])
+    far = np.log(r[at][::2, ::2] / p['near'])   # never blended: halfway between a hill and the mountain behind it there is nothing
+    far = far / np.log(p['far'] / p['near'])
     OUT.mkdir(exist_ok=True); byte = lambda a: np.clip(a * 255 + .5, 0, 255).astype('u1')
     fine = [cv2.IMWRITE_JPEG_QUALITY, 90, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444]
     cv2.imwrite(str(OUT / f'{name}-land.jpg'), byte(land), fine)
