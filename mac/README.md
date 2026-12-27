@@ -17,7 +17,7 @@ A small app that plays the paintings behind your icons. It is drawn with Metal, 
 - **Golden Gate:** gulls by day, cars crossing by night
 - **Dust & Starlight:** keeps still, apart from its stars
 
-Mount Rainier is drawn in a newer way, with no picture behind it. The mountain is its real shape, from public USGS elevation, so as the sun crosses the sky its light and shadows cross the real ridges and glaciers. Mist lies in the valleys, a cap of cloud comes and goes over the summit, the lake reflects whatever is above it, and the wind moves every bough and blade of grass. Someone walks the shore by day. By night there is a moon, the stars turn about the pole, and a tent is lit by the water. In light mode it is always between first light and dusk, and in dark mode always night.
+Mount Rainier is drawn in a newer way, with no picture behind it. The mountain is its real shape, from public USGS elevation, so as the sun crosses the sky its light and shadows cross the real ridges and glaciers. Mist lies in the valleys, a cap of cloud comes and goes over the summit, the lake reflects whatever is above it, and the wind moves every bough and blade of grass. Someone walks the shore by day. By night there is a moon, the stars turn about the pole, and a tent is lit by the water. In light mode it is always between first light and dusk, and in dark mode always night. On a very wide display the near shore, with the walker and the tent, falls below the picture.
 
 It follows light and dark mode and turns to a new place every five minutes. It rests when a window fills the screen. In Low Power Mode, or when Reduce Motion is on, the scenes still change but hold still. Every display gets the painting, and you can plug displays in and out while it runs.
 

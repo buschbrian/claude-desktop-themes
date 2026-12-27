@@ -187,6 +187,7 @@ final class Scene {
         }
         var live: [ObjectIdentifier: (MTLTexture, Air)] = [:]
         for (scene, look) in scenes { if let vista = scene.vista { let air = vista.air(look, size, time: Double(scene.time), seed: scene.seed0); if let whole = vista.paint(buffer, look, air, size, noise: noise) { live[ObjectIdentifier(scene)] = (whole, air) } } }
+        for vista in vistas.values where !scenes.contains(where: { $0.0.vista === vista }) { vista.rest() }
         guard let pen = buffer.makeRenderCommandEncoder(descriptor: target) else { return }
         var screen = SIMD2(Float(size.width), Float(size.height))
         for (scene, look) in scenes {
@@ -226,8 +227,8 @@ final class Scene {
         guard let t = device.makeTexture(descriptor: d) else { throw Trouble("No room for a picture") }
         let target = MTLRenderPassDescriptor()
         target.colorAttachments[0].texture = t; target.colorAttachments[0].loadAction = .clear; target.colorAttachments[0].storeAction = .store
-        let frames = max(1, Int(min(seconds, 40) * 30)); var spent = 0.0
-        now?.time = Float(max(0, seconds - 40))
+        let run = now?.vista == nil ? seconds : min(seconds, 40), frames = max(1, Int(run * 30)); var spent = 0.0
+        now?.time = Float(max(0, seconds - run))   // a place drawn live can start late in its day
         for n in 0..<frames {
             guard let buffer = queue.makeCommandBuffer() else { throw Trouble("Metal stopped") }
             advance(1 / 30)

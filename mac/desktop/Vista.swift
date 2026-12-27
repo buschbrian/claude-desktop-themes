@@ -186,15 +186,17 @@ private struct Hue {
     func air(_ look: Look, _ size: CGSize, time: Double, seed: UInt64) -> Air {
         var a = Air(); let night = look.clock.z > 0.5
         // A visit begins at first light or in the afternoon, and by night as the moon climbs or is about to set, so most see something turn.
-        let start = (night ? [0.52, 0.765] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
+        let start = (night ? [0.49, 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
         func ease(_ a: Float, _ b: Float, _ x: Float) -> Float { let k = min(max((x - a) / (b - a), 0), 1); return k * k * (3 - 2 * k) }
         // The sun rises behind the viewer, onto the face of the mountain, and sets in the picture. Both run farther north than they truly do, to clear the trees.
-        let sun = Vista.stands(slow < 0 ? 98 * slow : 159 * slow, -2 + 36 * ease(-0.3, 0.42, s)), moon = Vista.stands(night ? -150 + 340 * Float(gone) : 180, 36), up = night ? moon.height : sun.height
+        let sun = Vista.stands(slow < 0 ? 98 * slow : 159 * slow, -2 + 36 * ease(-0.3, 0.42, s)), moon = Vista.stands(night ? -150 + 360 * Float(gone) : 180, 36), up = night ? moon.height : sun.height
         func way(_ at: (turn: Float, height: Float)) -> SIMD3<Float> { let t = (at.turn - facts.heading) * .pi / 180, h = at.height * .pi / 180; return [sin(t) * cos(h), sin(h), -cos(t) * cos(h)] }
         let (from, to, k) = Vista.hue(night ? Vista.dark : Vista.hues, up); func mix(_ of: (Hue) -> SIMD3<Float>) -> SIMD3<Float> { of(from) + (of(to) - of(from)) * k }
         let t = Float(time), own = Float(seed % 1000), wander = { (n: Float) in 0.5 + 0.5 * sin(t * 0.011 * n + own * n) }
-        let blaze = from.blaze + (to.blaze - from.blaze) * k, west = Float(slow > 0 ? 1 : 0.82)
-        a.sun = SIMD4(way(sun), night ? 0 : ease(-4, 6, up)); a.moon = SIMD4(way(moon), ease(-2, 10, moon.height))
+        // One day ends with the sun down on the left and the next begins with it down on the right. Its glow goes out first, and then it goes round unseen.
+        let edge = Float(min(gone, 1 - gone)), under = 1 - ease(0, 0.015, edge)
+        let blaze = (from.blaze + (to.blaze - from.blaze) * k) * ease(0.015, 0.035, edge), west = Float(slow > 0 ? 1 : 0.82)
+        a.sun = SIMD4(night ? way(sun) : normalize(way(sun) * (1 - under) + SIMD3(0, -0.12, 1) * under), night ? 0 : ease(-4, 6, up)); a.moon = SIMD4(way(moon), ease(-2, 10, moon.height))
         a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
         a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6))); a.glow = SIMD4(mix { $0.glow }, blaze * west)
         a.leaf = SIMD4(mix { $0.leaf }, night ? 0.35 + 0.65 * ease(-2, 20, moon.height) : 0.3 + 0.7 * ease(-2, 9, up)); a.dim = SIMD4(mix { $0.dim }, 1)
@@ -223,7 +225,7 @@ private struct Hue {
         if let i = sheets.firstIndex(where: { $0.size == want && $0.leaving == leaving }) { sheets[i].used = now; return sheets[i] }
         sheets.removeAll { now - $0.used > 5 }   // a screen that has gone
         func make(_ format: MTLPixelFormat, _ use: MTLTextureUsage, thick: Bool = false, mips: Bool = false) -> MTLTexture? {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: want.x, height: want.y, mipmapped: mips); d.usage = use; d.storageMode = thick ? .memoryless : .private
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: want.x, height: want.y, mipmapped: mips); d.usage = use; d.storageMode = thick && device.supportsFamily(.apple2) ? .memoryless : .private   // Intel Macs have no such thing
             if thick { d.textureType = .type2DMultisample; d.sampleCount = 4 }
             return device.makeTexture(descriptor: d)
         }
@@ -231,6 +233,9 @@ private struct Hue {
               let thick = make(.rgb10a2Unorm, .renderTarget, thick: true), let depth = make(.depth32Float, .renderTarget, thick: true) else { return nil }
         let new = Sheet(size: want, leaving: leaving, far: far, above: above, whole: whole, thick: thick, depth: depth, used: now); sheets.append(new); return new
     }
+
+    /// Lets go of what it draws on while another place is up.
+    func rest() { if !sheets.isEmpty { sheets = [] } }
 
     /// Draws the whole place out of sight, and hands back what `lay` needs to show it.
     func paint(_ buffer: MTLCommandBuffer, _ look: Look, _ air: Air, _ size: CGSize, noise: MTLTexture) -> MTLTexture? {
