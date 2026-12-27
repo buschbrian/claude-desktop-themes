@@ -25,7 +25,7 @@ struct Life {
         case "delicate-arch": l.first = (4, 200); l.birds = 11; l.size = 6; l.fly = 300; l.stars = 18
         case "bristlecone": l.first = (3, 900); l.birds = 5; l.fly = 170; l.plume = 1; l.stars = 24
         case "rainier": l.rings = 4; l.plume = 0.9; l.rays = 0.6; l.aurora = 1; if !night { l.birds = 7; l.fly = 250 }
-        case "zion": l.rings = 3; l.first = (2, night ? 26 : 60); l.second = (1, night ? 0 : 40); l.birds = 2; l.size = 13; l.circling = true; l.fly = 190; l.rays = 1
+        case "zion": l.rings = 4; if !night { l.birds = 2; l.size = 13; l.circling = true; l.fly = 190 }
         case "golden-gate": l.birds = 9; l.size = 10; l.fly = 330; l.rays = 0.9; l.cars = 34; l.shade = 0.1
         default: l.stars = 11; l.shade = 0
         }

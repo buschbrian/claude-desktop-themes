@@ -32,10 +32,11 @@ enum Place: Int32 {
     case rainier, tetons, zion
     init(_ name: String) throws { switch name { case "rainier": self = .rainier; case "tetons": self = .tetons; case "zion": self = .zion; default: throw Trouble("Nothing is known of \(name)") } }
     var north: Float { self == .rainier ? 46.77 : self == .tetons ? 43.66 : 37.22 }   // latitude
-    fileprivate var hues: [Hue] { self == .tetons ? Place.fall : Place.summer }
+    fileprivate var hues: [Hue] { self == .tetons ? Place.fall : self == .zion ? Place.canyon : Place.summer }
 
     /// Where the near bank meets the water. The shader has the same.
     func bank(_ x: Float) -> Float {
+        if self == .zion { return 905 }
         if self == .tetons { return 972 + 8 * sin(x / 211 + 2) + 5 * sin(x / 83) - 74 * exp(-pow((x - 20) / 300, 2)) - 64 * exp(-pow((x - 1500) / 330, 2)) }
         return 962 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2))
     }
@@ -52,6 +53,13 @@ enum Place: Int32 {
         Hue(3, [0x070f27, 0x142a55, 0x37568a, 0x7f98c4, 0x274170, 0x44608f, 0x9db3dd, 0x2f535c, 0x0d2130], mist: 0.66, blaze: 0),
         Hue(25, [0x0a1534, 0x1a3565, 0x44669a, 0x8fa8d4, 0x1f3863, 0x587aa8, 0xb9cbec, 0x456f70, 0x12293a], mist: 0.62, blaze: 0),
         Hue(70, [0x0b1838, 0x1d3a6c, 0x4a6da1, 0x93add9, 0x213c69, 0x6283b0, 0xb9cbec, 0x4b7675, 0x142d3e], mist: 0.55, blaze: 0)]
+    private static let canyon = [   // Zion, in November
+        Hue(-7, [0x1b2a5c, 0x51609f, 0xcf9aac, 0x9a92c2, 0x4b5188, 0x8f8fb8, 0xee9a80, 0x55585a, 0x1e2f3e], mist: 0.35, blaze: 0.35),
+        Hue(-1, [0x335a9c, 0x8e9ccc, 0xf6bda6, 0xf49a80, 0x6a6ca4, 0xc4aec4, 0xffa870, 0x857552, 0x2c4044], mist: 0.35, blaze: 0.8),
+        Hue(4, [0x4279c2, 0xa8bce4, 0xffd8ac, 0xffb274, 0x7078b0, 0xdccbcc, 0xffc282, 0xa39656, 0x354e46], mist: 0.3, blaze: 1),
+        Hue(12, [0x3a80cb, 0x90c0ea, 0xf1e4d2, 0xffdcac, 0x7682b8, 0xe2dcde, 0xffd89c, 0xa7a45a, 0x395a48], mist: 0.22, blaze: 0.5),
+        Hue(35, [0x2a70c4, 0x74afe6, 0xd6e8f2, 0xfff0dc, 0x7c8cc0, 0xdde6ee, 0xffffff, 0xa3a85e, 0x3d6048], mist: 0.14, blaze: 0),
+        Hue(70, [0x266ac0, 0x6eace4, 0xd0e4f2, 0xfff4e6, 0x8494c4, 0xdfe9f2, 0xffffff, 0xa6ac62, 0x40644a], mist: 0.12, blaze: 0)]
     private static let fall = [   // the Tetons, late in September
         Hue(-7, [0x1a2c5a, 0x4d639f, 0xd49aa8, 0x8c95c6, 0x435486, 0x8b93bd, 0xee9a80, 0x5a5a5c, 0x1f3044], mist: 0.75, blaze: 0.35),
         Hue(-1, [0x31579a, 0x8a98cc, 0xf8b8a4, 0xff8e72, 0x5b6faa, 0xc7b1ca, 0xffa26a, 0x8f7758, 0x2b4350], mist: 0.8, blaze: 0.9),
@@ -65,8 +73,8 @@ enum Place: Int32 {
     static let high: Float = 1040, day: Double = 720   // seconds from one sunrise to the next
     struct Facts: Decodable { let heading, wide, near, far, level, eye: Float, arc: [Float], ridge: [Float]; let lift: Float? }
     let facts: Facts, place: Place, ground: [MTLTexture]
-    private let device: MTLDevice, far, lay, lake, show, fir, stone, grass, flower, walker, camp, duck: MTLRenderPipelineState, horse, canoe, barn: MTLRenderPipelineState?, front, free: MTLDepthStencilState
-    private let kinds: [(MTLBuffer, Int)], woods: [(kind: Int, firs: MTLBuffer, count: Int, near: Bool)], stones: (MTLBuffer, Int), beyond: (MTLBuffer, Int)?
+    private let device: MTLDevice, far, lay, lake, show, fir, stone, grass, flower, walker, camp, duck: MTLRenderPipelineState, horse, canoe, barn, heron, fall: MTLRenderPipelineState?, front, free: MTLDepthStencilState
+    private let kinds: [(MTLBuffer, Int)], woods: [(kind: Int, firs: MTLBuffer, count: Int, row: Int)], stones: (MTLBuffer, Int), beyond: (MTLBuffer, Int)?
     private struct Sheet { let size: SIMD2<Int>, leaving: Bool, far, above, whole, thick, depth: MTLTexture; var used: Double }
     private var sheets: [Sheet] = []
 
@@ -90,7 +98,7 @@ enum Place: Int32 {
         fir = try pipe("vista_fir", "vista_needle"); stone = try pipe("vista_stone", "vista_facet"); grass = try pipe("vista_grass", "vista_blade"); flower = try pipe("vista_flower", "vista_petal", clear: true)
         walker = try pipe("vista_body", "vista_walker", clear: true); camp = try pipe("vista_body", "vista_camp", clear: true); duck = try pipe("vista_body", "vista_duck", clear: true)
         func body(_ name: String, _ only: Place) throws -> MTLRenderPipelineState? { place == only ? try pipe("vista_body", name, clear: true) : nil }
-        horse = try body("vista_horse", .tetons); canoe = try body("vista_canoe", .tetons); barn = try body("vista_barn", .tetons)
+        horse = try body("vista_horse", .tetons); canoe = try body("vista_canoe", .tetons); barn = try body("vista_barn", .tetons); heron = try body("vista_heron", .zion); fall = place == .rainier ? nil : try pipe("vista_fall", "vista_blade")
         func depth(_ on: Bool) throws -> MTLDepthStencilState {
             let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = on ? .less : .always; d.isDepthWriteEnabled = on
             guard let s = stage.device.makeDepthStencilState(descriptor: d) else { throw Trouble("Metal is out of room") }; return s
@@ -101,6 +109,8 @@ enum Place: Int32 {
         var grown = (0..<9).map { Vista.grow(&dice, full: $0 < 5 ? 1 : $0 < 6 ? 0.25 : 0.42, bare: $0 == 5) }   // five for near by, a dead one, three plainer ones for far off
         if place == .tetons {
             Vista.park(&dice, &grown, &stand, &close, bank: place.bank)
+        } else if place == .zion {
+            Vista.grove(&dice, &grown, &stand, &close); try Vista.junipers(&dice, &grown, &stand, folder.appendingPathComponent(name), facts)
         } else {
         for row in 0..<3 {   // the far shore, in ranks, the farthest lost in mist
             for _ in 0..<[250, 210, 130][row] {
@@ -115,11 +125,16 @@ enum Place: Int32 {
         for (x, y, tall, kind) in [(1622, 905, 640, 0), (1546, 893, 415, 3), (-14, 925, 560, 2), (62, 918, 300, 4)] as [(Float, Float, Float, Int)] { close[kind, default: []].append(Fir(at: [x, y, tall, 0.7], own: [dice.roll(-0.03, 0.03), dice.roll(), 0, 0])) }
         }
         kinds = try grown.map { (try buffer($0), $0.count) }
-        woods = try stand.sorted { $0.key < $1.key }.map { ($0.key, try buffer($0.value), $0.value.count, false) } + close.sorted { $0.key < $1.key }.map { ($0.key, try buffer($0.value), $0.value.count, true) }
+        var woods = try stand.sorted { $0.key < $1.key }.map { ($0.key, try buffer($0.value), $0.value.count, -1) }   // row: the strip of meadow they stand in, or -1 beyond the water
+        for (kind, all) in close.sorted(by: { $0.key < $1.key }) {
+            let rows = Dictionary(grouping: all) { place == .zion ? min(7, Int(pow(max(0, $0.at.y - 722) / 330, 0.8) * 8)) : 1 }
+            for (row, some) in rows.sorted(by: { $0.key < $1.key }) { woods.append((kind, try buffer(some), some.count, row)) }
+        }
+        self.woods = woods
         var rubble = Vista.rubble(&dice, place)
         if place == .tetons {
             rubble += Vista.fence(&dice, from: 1010, to: 1640, step: 74, high: 46) { place.bank($0) + 13 }
-            let far = Vista.fence(&dice, from: 905, to: 1075, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.fence(&dice, from: 1262, to: 1400, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) }; beyond = (try buffer(far), far.count)
+            let far = Vista.fence(&dice, from: 905, to: 1056, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.fence(&dice, from: 1262, to: 1400, step: 17, high: 9.5) { 706 + 0.8 * sin($0 / 40) } + Vista.corral(&dice); beyond = (try buffer(far), far.count)
         } else { beyond = nil }
         stones = (try buffer(rubble), rubble.count)
     }
@@ -181,6 +196,42 @@ enum Place: Int32 {
         return out
     }
 
+    /// Zion: cottonwoods down both sides of the river, smaller as it goes, and one over the near bank.
+    private static func grove(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ close: inout [Int: [Fir]]) {
+        for i in 0..<7 { grown.append(spread(&dice, full: i < 1 ? 1 : i < 4 ? 0.6 : 0.24, bend: i == 0 ? -0.3 : dice.roll(-0.2, 0.2))) }   // 9 the near one, 10 to 12 along the river, the rest small
+        func put(_ x: Float, _ y: Float, _ tall: Float, _ kind: Int, mist: Float = 0) {
+            let one = Fir(at: [x, y, tall, 0.1 + min(0.7, (y - 698) / 320)], own: [dice.roll(-0.03, 0.03), dice.roll(), mist, dice.roll() < 0.5 ? 0 : 1])
+            let (middle, half) = stream(y); if abs(x - middle) < half * 1.12 + 5 { return }
+            if y < 719 { stand[kind, default: []].append(one) } else { close[kind, default: []].append(one) }
+        }
+        for row in 0..<4 { for _ in 0..<[110, 90, 60, 44][row] {
+            let x = dice.roll(-20, 1620), gap = exp(-pow((x - 815) / Float(26 + row * 12), 2)); if dice.roll() < gap * 1.4 { continue }
+            put(x, [Float(700), 703, 707, 712][row] + dice.roll(-1.5, 1.5), [Float(26), 34, 46, 60][row] * dice.roll(0.55, 1.3), 13 + Int(dice.roll(0, 2.99)), mist: [Float(0.4), 0.28, 0.16, 0.08][row])
+        } }
+        for (x, y, tall, kind) in [(596, 722, 92, 11), (540, 727, 116, 10), (668, 721, 74, 12), (470, 734, 138, 12), (956, 721, 88, 10), (1012, 726, 112, 12), (1082, 732, 140, 11), (398, 746, 176, 10), (1168, 742, 178, 10), (300, 764, 236, 11), (1282, 760, 232, 12), (182, 792, 330, 12), (40, 838, 420, 10), (1236, 728, 118, 11), (1352, 738, 150, 10), (1404, 778, 288, 12), (1118, 722, 84, 12), (886, 721, 70, 11), (424, 724, 96, 10), (350, 732, 128, 12), (244, 740, 160, 11), (110, 752, 214, 10), (1470, 748, 190, 11)] as [(Float, Float, Float, Int)] { put(x, y, tall * dice.roll(0.92, 1.08), kind) }
+        for _ in 0..<3 { grown.append(bush(&dice, 620)) }   // 16 to 18
+        for _ in 0..<170 {
+            let e = 20 * pow(Float(14), dice.roll()), x = dice.roll(-40, 1640), (middle, half) = stream(700 + e); if abs(x - middle) < half * 1.35 + 8 || (abs(x - 1236) < 130 && abs(e - 205) < 40) { continue }
+            close[16 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, 700 + e, e * dice.roll(0.16, 0.42), 0.1 + min(0.7, (e + 2) / 320)], own: [0, dice.roll() < 0.45 ? 1.5 : dice.roll(0, 0.9), 0, dice.roll() < 0.5 ? 0 : 1]))
+        }
+        put(1606, 950, 790, 9)
+    }
+    /// Junipers on the slopes, each standing where the real ground is level enough to hold it.
+    private static func junipers(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ ground: URL, _ facts: Facts) throws {
+        for _ in 0..<3 { grown.append(bush(&dice, 180)) }   // 19 to 21
+        func look(_ end: String) throws -> NSBitmapImageRep { guard let b = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: ground.path + end))) else { throw Trouble("No picture at \(ground.path + end)") }; return b }
+        let land = try look("-land.jpg"), far = try look("-far.png"), k = Float(land.pixelsWide) / 1600; var some: [(Float, Int, Fir)] = [], pixel = [Int](repeating: 0, count: 4)
+        for _ in 0..<5200 {
+            let x = dice.roll(0, 1599), y = dice.roll(0, 698), pick = dice.roll(), size = dice.roll(0.6, 1.5), kind = 19 + Int(dice.roll(0, 2.99)), own = dice.roll(2, 3), turned: Float = dice.roll() < 0.5 ? 0 : 1
+            if y < facts.ridge[min(facts.ridge.count - 1, Int(x / 1600 * Float(facts.ridge.count)))] + 3 { continue }
+            far.getPixel(&pixel, atX: Int(x * k), y: Int(y * k)); let d = facts.near * pow(facts.far / facts.near, Float(pixel[0]) / 65535)
+            land.getPixel(&pixel, atX: Int(x * k), y: Int(y * k)); let a = Float(pixel[0]) / 127.5 - 1, b = Float(pixel[1]) / 127.5 - 1, level = (max(0.02, 1 - a * a - b * b)).squareRoot(), hollow = Float(pixel[2]) / 127.5 - 1
+            let tall = 3.7 * size * 1600 / (facts.wide * .pi / 180) / d, copse = 0.5 + 0.5 * sin(x * 0.023 + y * 0.011) * sin(y * 0.031 - x * 0.007)
+            guard d < 2600, tall > 2, level > 0.66, pick < min(1, d / 900) * (0.25 + 0.6 * copse + 0.5 * hollow) else { continue }
+            some.append((d, kind, Fir(at: [x, y + tall * 0.12, min(tall, 40), 0.02], own: [0, own, min(0.3, d / 9000), turned])))
+        }
+        for (_, kind, one) in some.sorted(by: { $0.0 > $1.0 }) { stand[kind, default: []].append(one) }
+    }
     /// The Tetons: spruce and turning cottonwoods along the far shore, open about the barn, and one great old tree near by.
     private static func park(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ close: inout [Int: [Fir]], bank: (Float) -> Float) {
         for i in 0..<6 { grown.append(spread(&dice, full: i < 1 ? 1 : i < 3 ? 0.42 : 0.24, bend: i == 0 ? 0.42 : dice.roll(-0.12, 0.12))) }   // 9 the near one, 10 and 11 across the water, the rest small
@@ -201,8 +252,12 @@ enum Place: Int32 {
     /// Stones along the water, in flat faces.
     private static func rubble(_ dice: inout Dice, _ place: Place) -> [Twig] {
         var out: [Twig] = []
-        for (x, wide, lift) in [(388, 30, 2), (430, 17, 4), (366, 13, 6), (742, 15, 3), (905, 34, 1), (948, 20, 4), (870, 14, 5), (1168, 24, 2), (1196, 13, 5)] as [(Float, Float, Float)] {
-            let foot = place.bank(x) + lift + 3, high = wide * dice.roll(0.5, 0.72), n = 9, r = dice.roll(0, 1)
+        let red: [(Float, Float, Float)] = place != .zion ? [] : (0..<64).map { i in
+            let e = 34 * pow(Float(8.6), Float(i) / 63), (middle, half) = stream(700 + e), edge = i % 4 != 0, side: Float = dice.roll() < 0.5 ? -1 : 1   // most along the edges, a few midstream
+            return (middle + side * half * (edge ? dice.roll(0.86, 1.2) : dice.roll(0, 0.7)), e * (edge ? dice.roll(0.03, 0.13) : dice.roll(0.03, 0.08)), 700 + e)
+        }
+        for (x, wide, lift) in place == .zion ? red : [(388, 30, 2), (430, 17, 4), (366, 13, 6), (742, 15, 3), (905, 34, 1), (948, 20, 4), (870, 14, 5), (1168, 24, 2), (1196, 13, 5)] {
+            let foot = place == .zion ? lift : place.bank(x) + lift + 3, high = wide * dice.roll(0.5, 0.72), n = 9, r = dice.roll(0, 1)
             func ring(_ out: Float, _ up: Float) -> [SIMD3<Float>] { (0..<n).map { i in let a = (Float(i) + r + dice.roll(-0.2, 0.2)) / Float(n) * 6.2832; return SIMD3(cos(a) * wide * out * dice.roll(0.86, 1.1), high * up * dice.roll(0.9, 1.1), sin(a) * wide * 0.7 * out) } }
             let low = ring(1, 0), middle = ring(0.95, 0.48), top = ring(0.52, 0.93), cap = SIMD3<Float>(wide * dice.roll(-0.1, 0.1), high * 1.04, 0)
             func face(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) {
@@ -275,6 +330,28 @@ enum Place: Int32 {
         return out
     }
 
+    /// Posts and rails before the barn.
+    private static func corral(_ dice: inout Dice) -> [Twig] {
+        var out: [Twig] = []; let posts: [Float] = [1206, 1219, 1231, 1243, 1256, 1270, 1283]
+        for (i, x) in posts.enumerated() { if i + 1 < posts.count { for up in [Float(4), 8, 12] { log(&out, [x - 1, 713 - up + dice.roll(-0.6, 0.6)], [posts[i + 1] + 1, 713 - up + dice.roll(-0.6, 0.6)], 1.5, dice.roll()) } }; log(&out, [x, 714], [x + dice.roll(-0.6, 0.6), 696 + dice.roll(-2, 2)], 2.2, dice.roll()) }
+        return out
+    }
+    /// Sage and rabbitbrush: a low heap of leaves.
+    private static func bush(_ dice: inout Dice, _ count: Int) -> [Twig] {
+        var out: [Twig] = []
+        for _ in 0..<9 {
+            let r = dice.roll(0, 6.2832), far = dice.roll(0, 0.62), puff = SIMD3(cos(r) * far, 0.3 + 0.32 * (1 - far) + dice.roll(-0.08, 0.1), sin(r) * far * 0.6), wide = dice.roll(0.2, 0.34), own = dice.roll(-0.16, 0.16)
+            for _ in 0..<(count / 9) {
+                let a = dice.roll(0, 6.2832), u = dice.roll(-1, 1), s = (1 - u * u).squareRoot(), off = SIMD3(cos(a) * s, u, sin(a) * s), at = puff + off * wide * pow(dice.roll(), 0.4); if at.y < -0.02 { continue }
+                let q = dice.roll(0.9, 2.2), l = dice.roll(0.03, 0.065) * min(1.5, (620 / Float(count)).squareRoot()), one = SIMD3(cos(q), sin(q), 0) * l, two = SIMD3(-sin(q), cos(q), 0) * (l * 0.42), tone = 10.5 + max(-0.45, min(0.45, own + dice.roll(-0.2, 0.2) + 0.3 * u - 0.35 * (0.5 - at.y))), face = normalize(off + [0, 0.3, 0.1])
+                for (p, loose) in [(at - one, Float(0.4)), (at + two, 1), (at - two, 1), (at + two, 1), (at + one, 1.4), (at - two, 1)] { out.append(Twig(at: [p.x, p.y - 0.14 * p.z, loose, p.z], face: SIMD4(face, tone))) }
+            }
+        }
+        return out
+    }
+    /// Where the river is, as the shader has it: its middle and half its width.
+    private static func stream(_ y: Float) -> (Float, Float) { let e = max(y - 700, 1); return (800 + e * 1.5 * sin(10188 / e * 0.045 + 2.2), e * 1.12) }
+
     // MARK: One moment
 
     private static func hue(_ list: [Hue], _ at: Float) -> (Hue, Hue, Float) {
@@ -290,10 +367,10 @@ enum Place: Int32 {
     func air(_ look: Look, _ size: CGSize, time: Double, seed: UInt64) -> Air {
         var a = Air(); let night = look.clock.z > 0.5
         // A visit begins at first light or in the afternoon, and by night as the moon climbs or is about to set, so most see something turn.
-        let start = (night ? [0.49, 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
+        let start = (night ? place == .zion ? [0.47, 0.54] : [0.49, 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
         func ease(_ a: Float, _ b: Float, _ x: Float) -> Float { let k = min(max((x - a) / (b - a), 0), 1); return k * k * (3 - 2 * k) }
         // The sun rises behind the viewer, onto the face of the mountain, and sets in the picture. Both run farther north than they truly do, to clear the trees.
-        let sun = Vista.stands(slow < 0 ? 98 * slow : 159 * slow, -2 + (place == .rainier ? 36 : 14) * ease(-0.3, 0.42, s), place), moon = Vista.stands(night ? -150 + 360 * Float(gone) : 180, place == .rainier ? 36 : 14, place), up = night ? moon.height : sun.height
+        let sun = Vista.stands(slow < 0 ? 98 * slow : 159 * slow, place == .zion ? -7 : -2 + (place == .rainier ? 36 : 14) * ease(-0.3, 0.42, s), place), moon = Vista.stands(night ? (place == .zion ? -186 : -150) + 360 * Float(gone) : 180, place == .rainier ? 36 : place == .tetons ? 14 : -35, place), up = night ? moon.height : sun.height
         func way(_ at: (turn: Float, height: Float)) -> SIMD3<Float> { let t = (at.turn - facts.heading) * .pi / 180, h = at.height * .pi / 180; return [sin(t) * cos(h), sin(h), -cos(t) * cos(h)] }
         let (from, to, k) = Vista.hue(night ? Place.dark : place.hues, up); func mix(_ of: (Hue) -> SIMD3<Float>) -> SIMD3<Float> { of(from) + (of(to) - of(from)) * k }
         let t = Float(time), own = Float(seed % 1000), wander = { (n: Float) in 0.5 + 0.5 * sin(t * 0.011 * n + own * n) }
@@ -301,14 +378,14 @@ enum Place: Int32 {
         let edge = Float(min(gone, 1 - gone)), under = 1 - ease(0, 0.015, edge)
         let blaze = (from.blaze + (to.blaze - from.blaze) * k) * ease(0.015, 0.035, edge), west = Float(slow > 0 ? 1 : 0.82)
         a.sun = SIMD4(night ? way(sun) : normalize(way(sun) * (1 - under) + SIMD3(0, -0.12, 1) * under), night ? 0 : ease(-4, 6, up)); a.moon = SIMD4(way(moon), ease(-2, 10, moon.height))
-        a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
+        a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, place == .zion ? 0 : ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
         a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6))); a.glow = SIMD4(mix { $0.glow }, blaze * west)
         a.leaf = SIMD4(mix { $0.leaf }, night ? 0.35 + 0.65 * ease(-2, 20, moon.height) : 0.3 + 0.7 * ease(-2, 9, up)); a.dim = SIMD4(mix { $0.dim }, 1)
         a.land = [facts.near, facts.far, facts.eye, 1600 / (facts.wide * .pi / 180)]
         a.more = [facts.lift ?? 1, night ? 1 : ease(7, -1, up), t * 1.9, 0]
         let turn = { (at: Float) in ((at + 360).truncatingRemainder(dividingBy: 360) - self.facts.arc[0]) / (self.facts.arc[1] - self.facts.arc[0]) * 15 }
         a.bend = [turn(night ? moon.turn : sun.turn), sun.height, moon.height, t / Float(Vista.day) * 1.9]
-        a.size = [Float(size.width), Float(size.height), look.frame.x / 1600, night ? ease(14, -3, moon.height) * (0.55 + 0.45 * wander(1.7)) : 0]
+        a.size = [Float(size.width), Float(size.height), look.frame.x / 1600, night && place != .zion ? ease(14, -3, moon.height) * (0.55 + 0.45 * wander(1.7)) : 0]
 
         // One walker goes along the shore, stopping twice to look, and is then gone a while.
         if !night {
@@ -356,9 +433,9 @@ enum Place: Int32 {
             pen.setFragmentTexture(noise, index: 5); pen.setVertexTexture(noise, index: 5); draw(pen); pen.endEncoding()
         }
         func all(_ pen: MTLRenderCommandEncoder, _ pipe: MTLRenderPipelineState, _ t: [MTLTexture]) { pen.setRenderPipelineState(pipe); pen.setFragmentTextures(t, range: 0..<t.count); pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
-        func trees(_ pen: MTLRenderCommandEncoder, near: Bool) {
+        func trees(_ pen: MTLRenderCommandEncoder, _ row: Int) {
             pen.setRenderPipelineState(fir); pen.setDepthStencilState(front)
-            for wood in woods where wood.near == near { pen.setVertexBuffer(kinds[wood.kind].0, offset: 0, index: 2); pen.setVertexBuffer(wood.firs, offset: 0, index: 3); pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: kinds[wood.kind].1, instanceCount: wood.count) }
+            for wood in woods where wood.row == row { pen.setVertexBuffer(kinds[wood.kind].0, offset: 0, index: 2); pen.setVertexBuffer(wood.firs, offset: 0, index: 3); pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: kinds[wood.kind].1, instanceCount: wood.count) }
             pen.setDepthStencilState(free)
         }
         // Nothing below the far shore is kept from the first two.
@@ -367,29 +444,34 @@ enum Place: Int32 {
         func body(_ pen: MTLRenderCommandEncoder, _ pipe: MTLRenderPipelineState, _ box: SIMD4<Float>, _ own: SIMD4<Float> = .zero) { var box = box, own = own; pen.setFragmentBytes(&own, length: 16, index: 3); pen.setRenderPipelineState(pipe); pen.setVertexBytes(&box, length: 16, index: 2); pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4) }
         func facets(_ pen: MTLRenderCommandEncoder, _ all: (MTLBuffer, Int)) { pen.setRenderPipelineState(stone); pen.setVertexBuffer(all.0, offset: 0, index: 2); pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: all.1) }
         pass(s.above, thick: true) {
-            $0.setScissorRect(upper); $0.setDepthStencilState(free); all($0, lay, [s.far]); trees($0, near: false)
+            $0.setScissorRect(upper); $0.setDepthStencilState(free); all($0, lay, [s.far]); trees($0, -1)
             if let barn { body($0, barn, [1165, 709, 1, 196]) }; if let beyond { facets($0, beyond) }
         }
         pass(s.whole, thick: true) { pen in
             pen.setDepthStencilState(free); all(pen, lake, [s.above])
             if let canoe, air.ducks.w > 0 { for under in [Float(1), 0] { body(pen, canoe, [air.ducks.x, air.ducks.y, under > 0 ? -air.ducks.z : air.ducks.z, under > 0 ? -118 : 118], [under, 0, 0, 0]) } }
+            if let heron {
+                let t = look.clock.x, strike = pow(max(0, sin(t * 0.17 + 2)), 60), low = max(strike, 0.16 * simd_smoothstep(0.2, 0.9, sin(t * 0.11)))
+                for under in [Float(1), 0] { body(pen, heron, [676, 880, under > 0 ? 1 : -1, under > 0 ? -96 : 96], [under, low, 0, 0]) }
+            }
             if place == .rainier, air.ducks.w > 0 { for (back, side) in [(Float(0), Float(0)), (34, 7), (52, -5)] { body(pen, duck, [air.ducks.x - back * air.ducks.z, air.ducks.y + side, air.ducks.z, 15 + side * 0.25]) } }
             facets(pen, stones)
             // The meadow is sown from back to front, in strips, so that things can stand in it.
             let blades = 26000, heads = 900, strips = 8
             for i in 0..<strips {
-                if i == 1 { trees(pen, near: true) }
-                if i == 1, place == .rainier { body(pen, look.clock.z > 0.5 ? camp : walker, [air.walker.x, air.walker.y, air.walker.z < 0 ? -1 : 1, look.clock.z > 0.5 ? 104 : 54]) }
+                trees(pen, i)
+                if place == .rainier ? i == 1 : place == .zion && i == 6 && look.clock.z > 0.5 { body(pen, look.clock.z > 0.5 ? camp : walker, [air.walker.x, air.walker.y, air.walker.z < 0 ? -1 : 1, look.clock.z > 0.5 ? (place == .zion ? 140 : 104) : 54]) }
                 if let horse, i < 3 {
                     let (x, coat, chance, way, tall) = [(Float(1196), Float(0), Float(0.31), Float(-1), Float(150)), (1490, 1, 0.77, -1, 166), (1352, 2, 0.12, 1, 184)][i], t = look.clock.x
                     let graze = simd_smoothstep(-0.45, -0.15, sin(t * 0.083 + chance * 20) + 0.25 * sin(t * 0.21 + chance * 9)), nod = 0.03 * sin(t * 1.3 + chance * 7)
-                    body(pen, horse, [x, place.bank(x) + [Float(20), 30, 44][i], way, tall], [coat, look.clock.z > 0.5 ? 0.3 + nod * 0.4 : graze * (0.97 + nod) , chance, 0])
+                    body(pen, horse, [x, place.bank(x) + [Float(20), 30, 44][i], way, tall], [coat, look.clock.z > 0.5 ? 0.3 + nod * 0.4 : (i == 1 ? 0.08 + nod : graze * (0.97 + nod)) , chance, 0])
                 }
                 var many = UInt32(blades); pen.setRenderPipelineState(grass); pen.setVertexBytes(&many, length: 4, index: 2)
                 pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 12, instanceCount: blades / strips, baseInstance: i * (blades / strips))
                 many = UInt32(heads); pen.setRenderPipelineState(flower); pen.setVertexBytes(&many, length: 4, index: 2)
                 pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: heads / strips, baseInstance: i * (heads / strips))
             }
+            if let fall { pen.setRenderPipelineState(fall); pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 12) }
         }
         let mips = buffer.makeBlitCommandEncoder(); mips?.generateMipmaps(for: s.whole); mips?.endEncoding()
         return s.whole
