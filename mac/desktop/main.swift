@@ -52,7 +52,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
         var gone = walls
         for screen in NSScreen.screens {
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { continue }
-            let wall = gone.removeValue(forKey: id) ?? wall()
+            let wall = gone.removeValue(forKey: id) ?? wall(screen.frame)
             walls[id] = wall
             if wall.window.frame != screen.frame { wall.window.setFrame(screen.frame, display: true) }
             wall.sight.setFrame(screen.visibleFrame.insetBy(dx: 30, dy: 30), display: true)
@@ -62,21 +62,22 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
         if stage.now != nil { show() }
     }
 
-    func wall() -> Wall {
-        let view = MTKView(frame: .zero, device: stage.device)
+    // Made at full size: on macOS 27 a Metal view that starts with no size never shows, even once it is given one.
+    func wall(_ frame: NSRect) -> Wall {
+        let view = MTKView(frame: NSRect(origin: .zero, size: frame.size), device: stage.device)
         view.colorPixelFormat = .bgra8Unorm
         view.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         view.delegate = stage
         view.isPaused = true
-        let wall = Wall(window: pane(), view: view, sight: pane())
+        let wall = Wall(window: pane(frame), view: view, sight: pane(frame))
         wall.window.contentView = view
         wall.sight.backgroundColor = .clear
         wall.sight.isOpaque = false
         return wall
     }
 
-    func pane() -> NSWindow {
-        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+    func pane(_ frame: NSRect) -> NSWindow {
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
