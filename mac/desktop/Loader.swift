@@ -22,7 +22,7 @@ struct Trouble: Error, CustomStringConvertible { let description: String; init(_
     private func open() async throws -> WKWebView {
         let view = WKWebView(frame: .zero)   // with no size, the page's own player has nothing to do
         view.navigationDelegate = self
-        try await withCheckedThrowingContinuation { opened = $0; view.loadFileURL(page, allowingReadAccessTo: page) }
+        try await withCheckedThrowingContinuation { finish(.failure(Trouble("Another page was opened"))); opened = $0; view.loadFileURL(page, allowingReadAccessTo: page) }
         return view
     }
     private func finish(_ result: Result<Void, Error>) { opened?.resume(with: result); opened = nil }
@@ -40,7 +40,7 @@ struct Trouble: Error, CustomStringConvertible { let description: String; init(_
     /// `fit` gives the size to paint the whole picture at, from how high it is for 1600 across.
     func painting(_ name: String, night: Bool, fit: (Float) -> (Int, Int)) async throws -> Painting {
         let view = try await open()
-        let box = try await view.evaluateJavaScript("(SCENES['\(name)'].svg.match(/viewBox=\"0 0 (\\d+) (\\d+)/) || []).slice(1).map(Number)") as? [Double] ?? []
+        let box = try await view.evaluateJavaScript("(SCENES['\(name)']?.svg.match(/viewBox=\"0 0 (\\d+) (\\d+)/) || []).slice(1).map(Number)") as? [Double] ?? []
         guard box.count == 2 else { throw Trouble("No painting called \(name)") }
         let (w, h) = fit(Float(1600 * box[1] / box[0]))
         guard let all = try await view.callAsyncJavaScript(script, arguments: ["name": name, "night": night, "w": w, "h": h], contentWorld: .page) as? [String: Any] else { throw Trouble("\(name) did not come apart") }

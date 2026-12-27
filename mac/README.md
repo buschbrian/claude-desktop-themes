@@ -17,7 +17,7 @@ A small app that plays the paintings behind your icons. It is drawn with Metal, 
 - **Golden Gate:** gulls by day, cars crossing by night
 - **Dust & Starlight:** keeps still, apart from its stars
 
-It follows light and dark mode and turns to a new place every five minutes. It rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on. Every display gets the painting, and you can plug displays in and out while it runs.
+It follows light and dark mode and turns to a new place every five minutes. It rests when a window fills the screen. In Low Power Mode, or when Reduce Motion is on, the scenes still change but hold still. Every display gets the painting, and you can plug displays in and out while it runs.
 
 It is built on your own Mac from [one folder](desktop), which needs Apple's command line tools. If you don't have them, run `xcode-select --install` first. In Terminal, in this repository's `mac` folder:
 

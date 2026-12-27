@@ -130,9 +130,9 @@ fragment float4 paint(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
                 float3 glow = 0.;
                 for (int k = 0; k < 3; k++) {
                     float f = float(k), fold = noiseT.sample(tile_, float2(x * .00021 + f * .31 + t * .0011, t * .0016 + f * .2)).r;
-                    float hem = 400. - f * 95. - (fold - .5) * 560. , up = hem - y;
+                    float hem = 390. - f * 105. - (fold - .5) * 150. - 34. * sin(x * .0043 + f * 2.1 + t * .05) - 20. * sin(x * .0091 - f * 1.3 - t * .07), up = hem - y;
                     float rays = noiseT.sample(tile_, float2(x * .0021 + fold * .9 + t * .0035 * (f - .8), f * .37 + t * .0021)).g;
-                    float curtain = smoothstep(-14., 10., up) * exp(-max(up, 0.) / (70. + 190. * rays)) * smoothstep(.3, .78, rays);
+                    float curtain = smoothstep(-75., 55., up) * exp(-max(up, 0.) / (70. + 190. * rays)) * smoothstep(.3, .78, rays);
                     curtain *= .5 + .5 * smoothstep(.35, .65, noiseT.sample(tile_, float2(x * .0003 - t * .0024, f * .6)).b);
                     glow += curtain * mix(float3(.2, .95, .55), float3(.55, .3, .85), smoothstep(20., 210., up)) * (1. - .25 * f);
                 }
@@ -180,28 +180,30 @@ fragment float4 paint(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         if (u.wind.y < .5 && open > .004) {
             // The far land, with cloud shadow crossing it and snow blowing off the ridges.
             float4 back = backT.sample(smooth_, uv);
-            if (u.wind.w > 0.) back.rgb *= 1. - u.wind.w * float3(1.25, 1., .6) * smoothstep(.44, .72, noiseT.sample(tile_, float2(x * .00036 - t * .0021, y * .0009 + .4)).b);
+            if (u.wind.w > 0.) back.rgb *= 1. - u.wind.w * smoothstep(40., 210., u.land.y - y) * float3(1.25, 1., .6) * smoothstep(.44, .72, noiseT.sample(tile_, float2(x * .00036 - t * .0021, y * .0009 + .4)).b);
             if (u.tint.w > 0. && back.a < .6 && y < 560.) {
-                float plume = 0.;
-                for (int k = 1; k <= 7; k++) {
-                    float f = float(k) * 13. - 6.;
-                    float ridge = backT.sample(smooth_, uv + float2(-f, f * .26 + 1.) * unit).a;
-                    plume = max(plume, ridge * exp(-f / 38.));
+                float plume = 0.; float2 loose = noiseT.sample(tile_, float2(x * .0046 - t * .02, y * .007 + t * .006)).ba - .5;
+                for (int k = 1; k <= 8; k++) {
+                    float f = float(k) * 9.;
+                    plume += backT.sample(smooth_, uv + float2(-f, f * .3 + 1.) * unit + loose * f * 2.6 * unit).a * exp(-f / 30.);
                 }
+                plume *= .42;
                 float gusts = noiseT.sample(tile_, float2(x * .0031 - t * .031, y * .0085 + x * .0007 + t * .004)).r * noiseT.sample(tile_, float2(x * .0007 - t * .011, .3)).g * 4.;
                 float3 snow = night > .5 ? float3(.42, .5, .68) : float3(1.);
-                c = mix(c, snow, saturate(plume * smoothstep(.72, 1.5, gusts)) * .75 * u.tint.w * (.35 + .65 * gust));
+                c = mix(c, snow, saturate(plume * smoothstep(.72, 1.5, gusts)) * .6 * u.tint.w * (.35 + .65 * gust));
             }
             c = back.rgb + c * (1. - back.a);
 
             // The painted mist, set flowing, and more that rolls through behind the trees.
             float2 flow = noiseT.sample(tile_, float2(x * .0006 - t * .0045, y * .0021 + t * .0012)).rg - .5;
             float4 bank = mistT.sample(smooth_, uv + float2(flow.x * 250. + 40. * sin(t * .05), flow.y * 56.) * unit);
-            c = bank.rgb + c * (1. - bank.a);
+            float3 laid = bank.rgb + c * (1. - bank.a);
+            c = night > .5 ? laid : max(c, laid);
             float up = (y - u.land.y) / 78.;
             if (abs(up) < 2.4) {
                 float roll = noiseT.sample(tile_, float2(x * .00058 - t * .0062, y * .0027 + t * .0009) + flow * .12).b;
-                c = mix(c, m, saturate(exp(-up * up) * smoothstep(.4, .72, roll) * .85 * haze));
+                float3 over = mix(c, m, saturate(exp(-up * up) * smoothstep(.4, .72, roll) * .85 * haze));
+                c = night > .5 ? over : max(c, over);
             }
         }
         c = front.rgb + c * open;
@@ -230,7 +232,8 @@ fragment float4 paint(Flat in [[stage_in]], constant Look& u [[buffer(0)]],
         float up = (y - u.land.y - 34.) / 52.;
         if (abs(up) < 2.4) {
             float roll = noiseT.sample(tile_, float2(x * .00047 - t * .0094, y * .0031 - t * .0011)).a;
-            c = mix(c, m, saturate(exp(-up * up) * smoothstep(.5, .8, roll) * .42 * haze));
+            float3 over = mix(c, m, saturate(exp(-up * up) * smoothstep(.5, .8, roll) * .42 * haze) * (1. - front.a * (1. - wet)));   // over the water, but not what stands near
+            c = night > .5 ? over : max(c, over);
         }
     }
     return float4(c + (hash2(in.position.xy) - .5) / 255., 1.) * shown;
@@ -289,7 +292,7 @@ vertex Speck bit(uint v [[vertex_id]], uint n [[instance_id]], constant Look& u 
         size = mix(2.8, 6.4, b.depth) * float2(1., .25 + .75 * abs(cos(b.turn * 1.3 + b.own * 9.)));
         color = mix(float3(.93, .7, .2), float3(.8, .47, .16), b.own) * (.8 + .4 * abs(sin(b.turn * 1.3))); if (night > .5) color *= float3(.38, .4, .55); a = .95;
     }
-    else if (kind == 4.) { size = float2(4. + length(b.speed) * .045, mix(.7, 1.7, b.depth)); a = .34 * saturate(length(b.speed) / 130.); color = night > .5 ? float3(.5, .4, .52) : float3(.98, .78, .58); }
+    else if (kind == 4.) { size = float2(4. + length(b.speed) * .045, mix(.7, 1.7, b.depth)); a = (night > .5 ? .16 : .34) * saturate(length(b.speed) / 130.); color = night > .5 ? float3(.36, .35, .5) : float3(.98, .78, .58); }
     else if (kind == 5.) { float lamp = pow(saturate(sin(t * (.9 + b.own) + b.own * 80.)), 3.); size = 11. * (.6 + .5 * b.depth); color = float3(1., .86, .38); a = lamp * smoothstep(0., 2., b.age); }
     else { size = mix(2., 4.4, b.depth); a = .8; color = night > .5 ? float3(.5, .56, .7) : float3(1., .99, .95); }
     float r = kind == 4. ? atan2(b.speed.y, b.speed.x) : b.turn; float2 s = on * size;
@@ -342,7 +345,7 @@ vertex Lamp car(uint v [[vertex_id]], uint n [[instance_id]], constant Look& u [
     float own = hash1(float(n) * 3.1), far = road[count - 1].x - road[0].x, s = fract(own + u.clock.x * (.011 + .006 * hash1(float(n) + 8.))); bool away = n % 2;
     float x = road[0].x + far * (away ? s : 1. - s), y = road[count - 1].y;
     for (int i = 1; i < count; i++) if (road[i].x >= x) { y = mix(road[i - 1].y, road[i].y, (x - road[i - 1].x) / max(.01, road[i].x - road[i - 1].x)); break; }
-    float2 on = float2(v & 1 ? 1. : -1., v & 2 ? 1. : -1.); float size = 5. + 4.5 * (x - road[0].x) / far;
-    return { place(float2(x, y + 3.5 + (away ? 1.2 : 0.)) + on * size, u, screen), on, (away ? float3(1., .2, .12) : float3(1., .93, .78)) * smoothstep(0., .03, s) * smoothstep(1., .97, s) * u.clock.z * smoothstep(.6, 1., u.clock.y) * (1. - u.wind.z) };
+    float2 on = float2(v & 1 ? 1. : -1., v & 2 ? 1. : -1.), hidden = 1. - smoothstep(1226., 1234., x) * (1. - smoothstep(1324., 1332., x)); float size = 5. + 4.5 * (x - road[0].x) / far;
+    return { place(float2(x, y + 6. + (away ? 1. : 0.)) + on * size, u, screen), on, (away ? float3(1., .2, .12) : float3(1., .93, .78)) * smoothstep(0., .03, s) * smoothstep(1., .97, s) * hidden.x * u.clock.z * smoothstep(.6, 1., u.clock.y) * (1. - u.wind.z) };
 }
 fragment float4 lamp(Lamp in [[stage_in]]) { float r = dot(in.on, in.on); return float4(in.color * (exp(-r * 40.) + .28 * exp(-r * 6.) * smoothstep(1., .6, r)), 0.); }

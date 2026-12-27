@@ -1,7 +1,7 @@
 // Plays the paintings on the Mac desktop, behind the icons. install.sh builds this folder into an app.
 //
 // Each screen gets a window at the desktop's own level, drawn with Metal. It follows light and dark mode, turns to a
-// new place every few minutes, and rests when a window fills the screen, in Low Power Mode, or when Reduce Motion is on.
+// new place every few minutes, and holds still when a window fills the screen, in Low Power Mode, or when Reduce Motion is on.
 import AppKit
 import IOKit.ps
 import MetalKit
@@ -16,7 +16,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
     var walls: [CGDirectDisplayID: Wall] = [:]
     var places: [[String]] = []
     var item: NSStatusItem?
-    var hung = "", wanted = "", sizes: [CGSize] = [], busy = false, since = Date(), order: [String] = [], looks: NSKeyValueObservation?
+    var hung = "", wanted = "", sizes: [CGSize] = [], begun: Date?, turn = 0, since = Date(), order: [String] = [], looks: NSKeyValueObservation?
 
     init(stage: Stage, loader: Loader) { self.stage = stage; self.loader = loader }
 
@@ -44,9 +44,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(rest), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         looks = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in DispatchQueue.main.async { self?.choosePlace() } }
         Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.rest(); self?.choosePlace() } }
-        Task {
-            do { places = try await loader.places(); hang() } catch { print("The page did not load: \(error)"); exit(1) }
-        }
+        hang()
     }
 
     // Keeps the painting on each screen that is still there, so plugging one in does not blink the others.
@@ -98,13 +96,26 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
     }
     /// Goes through every place in a mixed order before any comes round again.
     func next() -> String {
+        guard places.count > 1 else { return wanted }
         order.removeAll { $0 == wanted }
         if order.isEmpty { order = places.map { $0[0] }.filter { $0 != wanted }.shuffled() }
         return order.removeFirst()
     }
 
+    /// Starts one piece of slow work, unless some is under way. The page can fail to answer, so after a minute it is given up.
+    func begin(_ work: @escaping (Int) async throws -> Void) {
+        if let begun, Date().timeIntervalSince(begun) < 60 { return }
+        begun = Date(); turn += 1
+        let mine = turn
+        Task {
+            do { try await work(mine) } catch { print("Did not load: \(error)"); if mine == turn { begun = nil }; return }   // the timer tries again
+            if mine == turn { begun = nil; choosePlace() }
+        }
+    }
+
     @objc func choosePlace() {
-        guard !places.isEmpty, !walls.isEmpty else { return }
+        guard !walls.isEmpty else { return }
+        if places.isEmpty { begin { [self] mine in let all = try await loader.places(); if mine == turn { places = all } }; return }
         if places.contains(where: { $0[0] == kept }) { wanted = kept }
         else if every == 0 { wanted = today }
         else if wanted.isEmpty || seen && Date().timeIntervalSince(since) >= Double(every) * 60 { wanted = next(); since = Date() }
@@ -114,18 +125,14 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
     /// Paints what is wanted if it is not what hangs. One at a time, and then looks again.
     func load() {
         let night = night, key = "\(wanted),\(night)", now = walls.values.map { $0.window.convertToBacking($0.window.frame).size }.sorted { ($0.width, $0.height) < ($1.width, $1.height) }
-        guard !busy, key != hung || now != sizes else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let painting = try await loader.painting(wanted, night: night) { Stage.fit(now, high: $0) }
-                try stage.show(painting, seed: .random(in: 1 ... .max), moving: moving)
-                hung = key; sizes = now
-                print("\(Date().formatted(date: .omitted, time: .standard)) \(key)")
-                show()
-            } catch { print("\(key) did not load: \(error)"); return }   // the timer tries again
-            DispatchQueue.main.async { self.choosePlace() }
+        guard key != hung || now != sizes else { return }
+        begin { [self] mine in
+            let painting = try await loader.painting(wanted, night: night) { Stage.fit(now, high: $0) }
+            guard mine == turn else { return }
+            try stage.show(painting, seed: .random(in: 1 ... .max), moving: moving)
+            hung = key; sizes = now
+            print("\(Date().formatted(date: .omitted, time: .standard)) \(key)")
+            show()
         }
     }
 
@@ -145,6 +152,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
             wall.view.preferredFramesPerSecond = plugged ? 60 : 30
             wall.view.isPaused = stage.now == nil || !moving || !wall.sight.occlusionState.contains(.visible)
         }
+        if !moving, stage.settle() { for wall in walls.values { wall.view.draw() } }
     }
     // This one can arrive on another thread.
     @objc nonisolated func powerChanged() { DispatchQueue.main.async { self.rest() } }
@@ -176,7 +184,7 @@ struct Wall { let window: NSWindow, view: MTKView, sight: NSWindow }
         // macOS can hold it back until the person allows it there.
         if me.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
-    @objc func skip() { if every == 0 { every = 5 }; kept = ""; wanted = next(); since = Date(); load() }
+    @objc func skip() { if every == 0 { every = 5 }; kept = ""; wanted = next(); since = Date(); if !wanted.isEmpty { load() } }
     @objc func turnEvery(_ row: NSMenuItem) { every = row.representedObject as? Int ?? 5; kept = ""; since = Date(); choosePlace() }
     @objc func choose(_ row: NSMenuItem) { kept = row.representedObject as? String ?? ""; since = Date(); choosePlace() }
     @objc func quit() { NSApp.terminate(nil) }

@@ -151,6 +151,9 @@ final class Scene {
     }
     private func turnTo(_ next: Scene, fading: Bool) { before = fading ? now : nil; shown = before == nil ? 1 : 0; now = next }
 
+    /// Ends a fade at once. True if there was one.
+    func settle() -> Bool { guard before != nil else { return false }; before = nil; shown = 1; return true }
+
     private func advance(_ dt: Float) {
         step = dt; now?.step(dt); before?.step(dt)
         if before != nil { shown += dt / Stage.fade; if shown >= 1 { shown = 1; before = nil } }
