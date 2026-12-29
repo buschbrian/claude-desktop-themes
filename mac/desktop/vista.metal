@@ -221,15 +221,15 @@ fragment float4 vista_far(Flat in [[stage_in]], constant Look& u [[buffer(0)]], 
         float3 skin = mix(mix(floor_, talus, smoothstep(.012, .05, steep + patch_ * .02)), rock, wall);
         float3 lit = a.lit.rgb * skin * (night > .5 ? .74 : 1.04), dark = a.shade.rgb * mix(skin, float3(.7, .56, .6), .32) * (.66 + .6 * form); dark += skin * a.lit.rgb * float3(.24, .13, .08) * (night > .5 ? .15 : a.sun.w) * (.4 + .6 * form);
         g = mix(dark, lit, tone); g += skin * a.glow.rgb * warm * .16;
-        // Sage and saltbush, thick along the washes. Each stands up from the ground, so it looks round and not flat, and they run together far off.
-        float level_ = 1. - smoothstep(.02, .08, steep), thick_ = saturate(.42 + patch_ * 1.5 + hollow * .9 + fine * .5), brush = 0.;
+        // Sage and saltbush, thick along the washes. Laid out as it is seen, as if on level ground, or a slope that faces the eye would draw it out tall.
+        float low_ground = 1. - smoothstep(.02, .08, steep), thick_ = saturate(.42 + patch_ * 1.5 + hollow * .9 + fine * .5), drop = max(y - LEVEL, 4.), brush = 0., bright = tone;
         for (int k = 0; k < 2; k++) {
-            float size = k == 0 ? 10. : 5.2, run = 110. / size, row = floor(log(d) * run), away = exp((row + .5) / run), px = size / away * a.land.w * a.size.z; float2 cell_ = float2(floor(side * away / size), row), in_ = float2(side * away / size, log(d) * run) - cell_ - .5;
-            float pick = hash2(cell_ + float(k) * 37.), wide_ = .13 + .2 * hash2(cell_ + 5.3); in_ -= (float2(hash2(cell_ + 11.7), hash2(cell_ + 23.1)) - .5) * .32;
-            float dot_ = smoothstep(1.2 / px, -1.2 / px, length(in_ * float2(1., 1.25)) - wide_) * step(pick, thick_ * .85), near_ = smoothstep(3., 7., px);
-            brush = max(brush, mix(thick_ * .13, dot_, near_));
+            float size = k == 0 ? 9. : 5., run = 110. / size, back = -log(drop) * run, row = floor(back), wide_px = size * exp(-(row + .5) / run) / 110. * a.size.z; float across = (x - 800.) * a.size.z / wide_px; float2 cell_ = float2(floor(across), row), in_ = float2(across, back) - cell_ - .5;
+            float r = .2 + .18 * hash2(cell_ + 5.3); in_ -= (float2(hash2(cell_ + 11.7), hash2(cell_ + 23.1)) - .5) * float2(.26, .4);
+            float2 e = in_ * float2(1., 1.9); float dot_ = smoothstep(1.4 / wide_px, -1.4 / wide_px, length(e) - r) * step(hash2(cell_ + float(k) * 37.), thick_ * .8), on = mix(thick_ * .16, dot_, smoothstep(3., 7., wide_px));
+            if (on > brush) { brush = on; bright = tone * mix(.35, 1., smoothstep(-.5, .4, (e.y * .8 + e.x * sign(lamp.x) * .6) / r)); }
         }
-        g = mix(g, mix(a.shade.rgb * float3(.38, .42, .36), a.lit.rgb * float3(.46, .48, .33) * (night > .5 ? .7 : 1.), tone), brush * level_ * .74);
+        g = mix(g, mix(a.shade.rgb * float3(.42, .43, .36), a.lit.rgb * float3(.5, .5, .34) * (night > .5 ? .7 : 1.), bright), brush * low_ground * mix(.4, .72, smoothstep(4500., 900., d)));
         // The dirt road that loops between the buttes.
         float road = 1. - smoothstep(5., 9., abs(at.x - (150. + 210. * sin(at.y / 520. + .6) + 90. * sin(at.y / 210.)))); g = mix(g, mix(a.shade.rgb * float3(.8, .6, .52), a.lit.rgb * float3(.98, .7, .5) * (night > .5 ? .7 : 1.), tone), road * (1. - wall) * smoothstep(4200., 1400., d) * .7);
         if (night > .5) g = mix(g, dot(g, float3(.3, .59, .11)) * float3(.78, .98, 1.5), .5);   // the moon takes the red out of it

@@ -55,10 +55,11 @@ def main():
     folder, name = Path(sys.argv[1]), (sys.argv[2:] or ['rainier'])[0]; p = PLACES[name]; folder.mkdir(parents=True, exist_ok=True)
     z = fetch(folder, name, p).astype('f4'); cell, (x0, _, _, y1), (ex, ey) = p['cell'], p['box'], p['eye']
     if 'sheer' in p:
-        lo, hi = p['sheer']; t = np.clip(((z - lo) / (hi - lo) - .3) / .32, 0, 1); z = np.where((z > lo) & (z < hi), lo + (hi - lo) * t * t * (3 - 2 * t), z).astype('f4')
+        lo, hi = p['sheer']; t = np.clip((z - lo) / (hi - lo) / .6, 0, 1); u = (z - hi) / 12
+        z = np.where(z < lo, z, np.where(z < hi, lo + (hi - lo) * (1 - (1 - t) ** 2), hi + 12 * (np.floor(u) + np.clip((u % 1 - .5) / .3, 0, 1)))).astype('f4')   # and the caps in ledges
     for tx, ty, wide, high, foot, clear in p.get('thumbs', ()):
         gy, gx = np.mgrid[:z.shape[0], :z.shape[1]]; off = np.hypot(x0 + (gx + .5) * cell - tx, y1 - (gy + .5) * cell - ty)
-        z = np.where(off < clear, np.minimum(z, foot), z); z = np.maximum(z, np.where(off < wide * 1.5, foot + (high - foot) * np.clip((wide * 1.5 - off) / (wide * .5), 0, 1), 0)).astype('f4')
+        z = np.where(off < clear, np.minimum(z, foot + 34 * (off / clear) ** 1.6), z); z = np.maximum(z, np.where(off < wide * 1.5, foot + (high - foot) * np.clip((wide * 1.5 - off) / (wide * .5), 0, 1), 0)).astype('f4')
     rc = lambda x, y: ((y1 - y) / cell - .5, (x - x0) / cell - .5)
     eye = float(sample(z, *(np.array([[v]]) for v in rc(ex, ey)))[0, 0]) + p['up']
 
