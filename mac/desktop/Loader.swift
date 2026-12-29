@@ -40,7 +40,7 @@ struct Trouble: Error, CustomStringConvertible { let description: String; init(_
     /// `fit` gives the size to paint the whole picture at, from how high it is for 1600 across.
     func painting(_ name: String, night: Bool, fit: (Float) -> (Int, Int)) async throws -> Painting {
         if Vista.has(name) {
-            var out = Painting(); out.name = name; out.night = night; out.title = name.capitalized; out.high = Vista.high; out.live = true; out.air = ["water": 716]; return out
+            var out = Painting(); out.name = name; out.night = night; out.title = name.replacingOccurrences(of: "-", with: " ").capitalized; out.high = Vista.high; out.live = true; out.air = ["water": 716]; return out
         }
         let view = try await open()
         let box = try await view.evaluateJavaScript("(SCENES['\(name)']?.svg.match(/viewBox=\"0 0 (\\d+) (\\d+)/) || []).slice(1).map(Number)") as? [Double] ?? []

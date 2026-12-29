@@ -29,14 +29,17 @@ private struct Hue {
 
 /// The places drawn this way. The numbers are the ones vista.metal knows them by.
 enum Place: Int32 {
-    case rainier, tetons, zion
-    init(_ name: String) throws { switch name { case "rainier": self = .rainier; case "tetons": self = .tetons; case "zion": self = .zion; default: throw Trouble("Nothing is known of \(name)") } }
-    var north: Float { self == .rainier ? 46.77 : self == .tetons ? 43.66 : 37.22 }   // latitude
-    fileprivate var hues: [Hue] { self == .tetons ? Place.fall : self == .zion ? Place.canyon : Place.summer }
+    case rainier, tetons, zion, valley
+    init(_ name: String) throws { switch name { case "rainier": self = .rainier; case "tetons": self = .tetons; case "zion": self = .zion; case "monument-valley": self = .valley; default: throw Trouble("Nothing is known of \(name)") } }
+    var north: Float { self == .rainier ? 46.77 : self == .tetons ? 43.66 : self == .zion ? 37.22 : 36.98 }   // latitude
+    fileprivate var hues: [Hue] { self == .tetons ? Place.fall : self == .zion ? Place.canyon : self == .valley ? Place.desert : Place.summer }
+    /// The row nothing beyond the near ground reaches below.
+    var foot: Float { self == .valley ? 862 : 720 }
 
     /// Where the near bank meets the water. The shader has the same.
     func bank(_ x: Float) -> Float {
         if self == .zion { return 905 }
+        if self == .valley { return 834 + 9 * sin(x / 143 + 1) + 5 * sin(x / 47) + 3 * sin(x / 19 + 2) - 34 * exp(-pow((x - 1480) / 300, 2)) - 20 * exp(-pow((x - 60) / 260, 2)) }
         if self == .tetons { return 992 + 8 * sin(x / 211 + 2) + 5 * sin(x / 83) - 74 * exp(-pow((x - 20) / 300, 2)) - 64 * exp(-pow((x - 1500) / 330, 2)) }
         return 962 + 12 * sin(x / 187) + 7 * sin(x / 71 + 1) - 88 * exp(-pow((x - 1560) / 290, 2)) - 60 * exp(-pow((x + 10) / 270, 2))
     }
@@ -60,6 +63,13 @@ enum Place: Int32 {
         Hue(12, [0x3a80cb, 0x90c0ea, 0xf1e4d2, 0xffdcac, 0x7682b8, 0xe2dcde, 0xffd89c, 0xa7a45a, 0x395a48], mist: 0.22, blaze: 0.5),
         Hue(35, [0x2a70c4, 0x74afe6, 0xd6e8f2, 0xfff0dc, 0x7c8cc0, 0xdde6ee, 0xffffff, 0xa3a85e, 0x3d6048], mist: 0.14, blaze: 0),
         Hue(70, [0x266ac0, 0x6eace4, 0xd0e4f2, 0xfff4e6, 0x8494c4, 0xdfe9f2, 0xffffff, 0xa6ac62, 0x40644a], mist: 0.12, blaze: 0)]
+    private static let desert = [   // Monument Valley, in October
+        Hue(-7, [0x1d2a5e, 0x5a5f9f, 0xd98f96, 0x9a8cbc, 0x4d4c82, 0x9a86ac, 0xf08c6c, 0x5d5a52, 0x222f3a], mist: 0.35, blaze: 0.45),
+        Hue(-1, [0x35589c, 0x9a98c8, 0xffb48c, 0xff9468, 0x6f6699, 0xd8a8a8, 0xffa05c, 0x8a744c, 0x323f3e], mist: 0.42, blaze: 0.95),
+        Hue(4, [0x4478bf, 0xb2bbdf, 0xffd29a, 0xffb06c, 0x7a72a6, 0xeec6a8, 0xffbd70, 0xa8935a, 0x3b4c42], mist: 0.38, blaze: 1),
+        Hue(12, [0x3c7dc8, 0x94bfe6, 0xf6e2c4, 0xffd8a4, 0x8080b0, 0xecd8c4, 0xffd592, 0xaaa060, 0x415646], mist: 0.26, blaze: 0.55),
+        Hue(35, [0x2b6cc0, 0x76aee4, 0xdce8ec, 0xfff0da, 0x8a8cba, 0xe6e0da, 0xffffff, 0xa6a464, 0x465c48], mist: 0.16, blaze: 0),
+        Hue(70, [0x2766bc, 0x70aae2, 0xd6e5ee, 0xfff4e4, 0x9292be, 0xe6e4e0, 0xffffff, 0xa8a868, 0x496049], mist: 0.14, blaze: 0)]
     private static let fall = [   // the Tetons, late in September
         Hue(-7, [0x1a2c5a, 0x4d639f, 0xd49aa8, 0x8c95c6, 0x435486, 0x8b93bd, 0xee9a80, 0x5a5a5c, 0x1f3044], mist: 0.75, blaze: 0.35),
         Hue(-1, [0x31579a, 0x8a98cc, 0xf8b8a4, 0xff8e72, 0x5b6faa, 0xc7b1ca, 0xffa26a, 0x8f7758, 0x2b4350], mist: 0.8, blaze: 0.9),
@@ -98,7 +108,7 @@ enum Place: Int32 {
         fir = try pipe("vista_fir", "vista_needle"); stone = try pipe("vista_stone", "vista_facet"); grass = try pipe("vista_grass", "vista_blade"); flower = try pipe("vista_flower", "vista_petal", clear: true)
         walker = try pipe("vista_body", "vista_walker", clear: true); camp = try pipe("vista_body", "vista_camp", clear: true); duck = try pipe("vista_body", "vista_duck", clear: true)
         func body(_ name: String, _ only: Place) throws -> MTLRenderPipelineState? { place == only ? try pipe("vista_body", name, clear: true) : nil }
-        horse = try body("vista_horse", .tetons); canoe = try body("vista_canoe", .tetons); barn = try body("vista_barn", .tetons); heron = try body("vista_heron", .zion); fall = place == .rainier ? nil : try pipe("vista_fall", "vista_blade")
+        horse = place == .valley ? try body("vista_horse", .valley) : try body("vista_horse", .tetons); canoe = try body("vista_canoe", .tetons); barn = try body("vista_barn", .tetons); heron = try body("vista_heron", .zion); fall = place == .rainier || place == .valley ? nil : try pipe("vista_fall", "vista_blade")
         func depth(_ on: Bool) throws -> MTLDepthStencilState {
             let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = on ? .less : .always; d.isDepthWriteEnabled = on
             guard let s = stage.device.makeDepthStencilState(descriptor: d) else { throw Trouble("Metal is out of room") }; return s
@@ -111,6 +121,8 @@ enum Place: Int32 {
             Vista.park(&dice, &grown, &stand, &close, bank: place.bank); try Vista.slopes(&dice, &grown, &stand, folder.appendingPathComponent(name), facts, aspens: true)
         } else if place == .zion {
             Vista.grove(&dice, &grown, &stand, &close); try Vista.slopes(&dice, &grown, &stand, folder.appendingPathComponent(name), facts, aspens: false)
+        } else if place == .valley {
+            Vista.rim(&dice, &grown, &close, bank: place.bank); try Vista.slopes(&dice, &grown, &stand, folder.appendingPathComponent(name), facts, aspens: false, foot: place.foot)
         } else {
         for row in 0..<3 {   // the far shore, in ranks, the farthest lost in mist
             for _ in 0..<[250, 210, 130][row] {
@@ -127,7 +139,7 @@ enum Place: Int32 {
         kinds = try grown.map { (try buffer($0), $0.count) }
         var woods = try stand.sorted { $0.key < $1.key }.map { ($0.key, try buffer($0.value), $0.value.count, -1) }   // row: the strip of meadow they stand in, or -1 beyond the water
         for (kind, all) in close.sorted(by: { $0.key < $1.key }) {
-            let rows = Dictionary(grouping: all) { place == .zion ? min(7, Int(pow(max(0, $0.at.y - 722) / 330, 0.8) * 8)) : 1 }
+            let rows = Dictionary(grouping: all) { place == .zion ? min(7, Int(pow(max(0, $0.at.y - 722) / 330, 0.8) * 8)) : place == .valley ? min(7, Int((sqrt(0.1225 + 2.6 * max(0, $0.at.y - place.bank($0.at.x)) / 215) - 0.35) / 1.3 * 8)) : 1 }
             for (row, some) in rows.sorted(by: { $0.key < $1.key }) { woods.append((kind, try buffer(some), some.count, row)) }
         }
         self.woods = woods
@@ -224,13 +236,47 @@ enum Place: Int32 {
         }
         put(1606, 950, 790, 9)
     }
+    /// Monument Valley: one old juniper leaning over the rim, and sage on the sand.
+    private static func rim(_ dice: inout Dice, _ grown: inout [[Twig]], _ close: inout [Int: [Fir]], bank: (Float) -> Float) {
+        grown.append(juniper(&dice)); for _ in 0..<3 { grown.append(bush(&dice, 620)) }   // 9, and 10 to 12
+        close[9, default: []].append(Fir(at: [1520, bank(1520) + 62, 250, 0.7], own: [0, 2.5, 0, 0]))
+        for _ in 0..<120 {
+            let x = dice.roll(-30, 1630), e = 14 + 190 * pow(dice.roll(), 1.4); if abs(x - 1010) < 150, e < 70 { continue }
+            close[10 + Int(dice.roll(0, 2.99)), default: []].append(Fir(at: [x, bank(x) + e, (12 + e * 0.27) * dice.roll(0.6, 1.25), 0.3 + e / 500], own: [0, dice.roll() < 0.62 ? 1.5 : dice.roll(0.3, 0.95), 0, dice.roll() < 0.5 ? 0 : 1]))
+        }
+    }
+    /// An old Utah juniper, one high: stout twisted stems parting at the ground, one of them long dead, under a broad ragged crown.
+    private static func juniper(_ dice: inout Dice) -> [Twig] {
+        var wood: [Twig] = [], leaves: [Twig] = []
+        func put(_ out: inout [Twig], _ p: SIMD3<Float>, _ loose: Float, _ face: SIMD3<Float>, _ tone: Float) { out.append(Twig(at: [p.x, p.y - 0.14 * p.z, loose, p.z], face: SIMD4(face, tone))) }
+        for (x, up, thick, live) in [(Float(-0.4), Float(0.5), Float(0.05), true), (-0.13, 0.72, 0.062, true), (0.16, 0.66, 0.055, true), (0.44, 0.42, 0.046, true), (-0.6, 0.78, 0.034, false), (0.66, 0.6, 0.026, false)] {
+            var a = SIMD2<Float>(x * 0.16, -0.02), w = thick; let parts = 9, lean = dice.roll(0, 6)
+            for i in 0..<parts {
+                let s = Float(i + 1) / Float(parts), b = SIMD2(x * (0.16 + 0.84 * s) + 0.045 * sin(s * 7 + lean) * s, up * s), n = thick * (1 - 0.8 * s), z: Float = live ? 0.02 : -0.04
+                for (u, v, face, tone) in [(Float(-1), Float(0.1), SIMD3<Float>(-0.8, 0, 0.5), Float(20.7)), (0.1, 1, [0.7, 0, 0.7], 20.3)] {
+                    let t = tone + dice.roll(-0.08, 0.08) + (live ? 0 : 0.2)
+                    for (p, half, k) in [(a, w, u), (a, w, v), (b, n, u), (a, w, v), (b, n, v), (b, n, u)] { put(&wood, [p.x + half * k, p.y, z], 0, normalize(face), t) }
+                }
+                a = b; w = n
+            }
+        }
+        for i in 0..<34 {
+            let r = Float(i) * 2.39996, far = (Float(i) / 34).squareRoot(), puff = SIMD3(cos(r) * far * 0.62, 0.62 + 0.27 * (1 - far * far) + 0.1 * sin(r * 3) - 0.13 * far, sin(r) * far * 0.32), wide = dice.roll(0.1, 0.19), own = dice.roll(-0.2, 0.2)
+            for _ in 0..<520 {
+                let a = dice.roll(0, 6.2832), u = dice.roll(-1, 1), s = (1 - u * u).squareRoot(), off = SIMD3(cos(a) * s * 1.2, u * 0.8, sin(a) * s), at = puff + off * wide * pow(dice.roll(), 0.4)
+                let q = dice.roll(0.5, 2.6), l = dice.roll(0.008, 0.017), one = SIMD3(cos(q), sin(q), 0) * l, two = SIMD3(-sin(q), cos(q), 0) * (l * 0.55), tone = 10.5 + max(-0.45, min(0.45, own + dice.roll(-0.18, 0.18) + 0.36 * u)), face = normalize(off + SIMD3(puff.x * 0.7, 0.3, 0.1))
+                for (p, loose) in [(at - one, Float(0.2)), (at + two, 0.5), (at - two, 0.5), (at + two, 0.5), (at + one, 0.7), (at - two, 0.5)] { put(&leaves, p, loose, face, tone) }
+            }
+        }
+        return wood + leaves
+    }
     /// Junipers on the slopes, each standing where the real ground is level enough to hold it, or aspens in the draws.
-    private static func slopes(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ ground: URL, _ facts: Facts, aspens: Bool) throws {
+    private static func slopes(_ dice: inout Dice, _ grown: inout [[Twig]], _ stand: inout [Int: [Fir]], _ ground: URL, _ facts: Facts, aspens: Bool, foot: Float = 698) throws {
         let first = grown.count; for _ in 0..<3 { grown.append(bush(&dice, aspens ? 45 : 180, solid: aspens ? 3.6 : 1.5)) }
         func look(_ end: String) throws -> NSBitmapImageRep { guard let b = NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: ground.path + end))) else { throw Trouble("No picture at \(ground.path + end)") }; return b }
         let land = try look("-land.jpg"), far = try look("-far.png"), k = Float(land.pixelsWide) / 1600; var some: [(Float, Int, Fir)] = [], pixel = [Int](repeating: 0, count: 4)
         for _ in 0..<(aspens ? 16000 : 5200) {
-            let x = dice.roll(0, 1599), y = dice.roll(aspens ? 470 : 0, 698), pick = dice.roll(), size = dice.roll(0.4, 1) + pow(dice.roll(), 4) * 0.9, kind = first + Int(dice.roll(0, 2.99)), own = aspens ? dice.roll(0, 0.55) : dice.roll(2, 3), turned: Float = dice.roll() < 0.5 ? 0 : 1
+            let x = dice.roll(0, 1599), y = dice.roll(aspens ? 470 : 0, foot), pick = dice.roll(), size = dice.roll(0.4, 1) + pow(dice.roll(), 4) * 0.9, kind = first + Int(dice.roll(0, 2.99)), own = aspens ? dice.roll(0, 0.55) : dice.roll(2, 3), turned: Float = dice.roll() < 0.5 ? 0 : 1
             if y < facts.ridge[min(facts.ridge.count - 1, Int(x / 1600 * Float(facts.ridge.count)))] + 3 { continue }
             far.getPixel(&pixel, atX: Int(x * k), y: Int(y * k)); let d = facts.near * pow(facts.far / facts.near, Float(pixel[0]) / 65535)
             land.getPixel(&pixel, atX: Int(x * k), y: Int(y * k)); let a = Float(pixel[0]) / 127.5 - 1, b = Float(pixel[1]) / 127.5 - 1, level = (max(0.02, 1 - a * a - b * b)).squareRoot(), hollow = Float(pixel[2]) / 127.5 - 1
@@ -381,25 +427,25 @@ enum Place: Int32 {
     func air(_ look: Look, _ size: CGSize, time: Double, seed: UInt64) -> Air {
         var a = Air(); let night = look.clock.z > 0.5
         // A visit begins at first light or in the afternoon, and by night as the moon climbs or is about to set, so most see something turn.
-        let start = (night ? place == .zion ? [0.47, 0.54] : [0.49, place == .tetons ? 0.67 : 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
+        let start = (night ? place == .zion ? [0.47, 0.54] : place == .valley ? [0.145, 0.3] : [0.49, place == .tetons ? 0.67 : 0.72] : [0.045, 0.665])[Int(seed % 2)], gone = (start + time / Vista.day).truncatingRemainder(dividingBy: 1), s = Float(gone * 2 - 1), slow = 1.42 * s - 0.42 * s * s * s
         func ease(_ a: Float, _ b: Float, _ x: Float) -> Float { let k = min(max((x - a) / (b - a), 0), 1); return k * k * (3 - 2 * k) }
         // The sun rises behind the viewer, onto the face of the mountain, and sets in the picture. Both run farther north than they truly do, to clear the trees.
-        let sun = Vista.stands((slow < 0 ? place == .zion ? 93 : 98 : place == .rainier ? 159 : place == .tetons ? 112 : 93) * slow, place == .zion ? -7 : -2 + (place == .rainier ? 36 : 14) * ease(-0.3, 0.42, s), place), moon = Vista.stands(night ? (place == .zion ? -186 : -150) + 360 * Float(gone) : 180, place == .rainier ? 36 : place == .tetons ? 32 : -35, place), up = night ? moon.height : sun.height
+        let sun = Vista.stands((slow < 0 ? place == .zion || place == .valley ? 93 : 98 : place == .rainier ? 159 : place == .tetons ? 112 : 93) * slow, place == .zion ? -7 : place == .valley ? 1 : -2 + (place == .rainier ? 36 : 14) * ease(-0.3, 0.42, s), place), moon = Vista.stands(night ? (place == .zion ? -186 : -150) + 360 * Float(gone) : 180, place == .rainier ? 36 : place == .tetons ? 32 : place == .valley ? 12 : -35, place), up = night ? moon.height : sun.height
         func way(_ at: (turn: Float, height: Float)) -> SIMD3<Float> { let t = (at.turn - facts.heading) * .pi / 180, h = at.height * .pi / 180; return [sin(t) * cos(h), sin(h), -cos(t) * cos(h)] }
         let (from, to, k) = Vista.hue(night ? Place.dark : place.hues, up); func mix(_ of: (Hue) -> SIMD3<Float>) -> SIMD3<Float> { of(from) + (of(to) - of(from)) * k }
         let t = Float(time), own = Float(seed % 1000), wander = { (n: Float) in 0.5 + 0.5 * sin(t * 0.011 * n + own * n) }
         // One day ends with the sun down on the left and the next begins with it down on the right. Its glow goes out first, and then it goes round unseen.
         let edge = Float(min(gone, 1 - gone)), under = 1 - ease(0, 0.015, edge)
-        let blaze = (from.blaze + (to.blaze - from.blaze) * k) * ease(0.015, 0.035, edge), west = Float(slow > 0 ? 1 : 0.82)
+        let blaze = (from.blaze + (to.blaze - from.blaze) * k) * ease(0.015, 0.035, edge), west = Float(slow > 0 || place == .valley ? 1 : 0.82)
         a.sun = SIMD4(night ? way(sun) : normalize(way(sun) * (1 - under) + SIMD3(0, -0.12, 1) * under), night ? 0 : ease(-4, 6, up)); a.moon = SIMD4(way(moon), ease(-2, 10, moon.height))
-        a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, place == .zion ? 0 : ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
+        a.high = SIMD4(mix { $0.high }, night ? 1 - 0.35 * ease(0, 30, moon.height) : 0.5 * ease(-3, -7, up)); a.mid = SIMD4(mix { $0.mid }, (night ? 0.5 : 0.85) * (0.45 + 0.55 * wander(1.3))); a.low = SIMD4(mix { $0.low }, place == .zion || place == .valley ? 0 : ease(0.45, 0.9, wander(0.8)) * (night ? 0.8 : 1))
         a.lit = SIMD4(mix { $0.lit }, 1); a.shade = SIMD4(mix { $0.shade }, 1); a.fog = SIMD4(mix { $0.fog }, (from.mist + (to.mist - from.mist) * k) * (0.8 + 0.35 * wander(0.6)) * (night && place == .zion ? 0.45 : 1)); a.glow = SIMD4(mix { $0.glow }, blaze * west)
         a.leaf = SIMD4(mix { $0.leaf }, night ? 0.35 + 0.65 * ease(-2, 20, moon.height) : 0.3 + 0.7 * ease(-2, 9, up)); a.dim = SIMD4(mix { $0.dim }, 1)
         a.land = [facts.near, facts.far, facts.eye, 1600 / (facts.wide * .pi / 180)]
         a.more = [facts.lift ?? 1, night ? 1 : ease(7, -1, up), t * 1.9, { $0.z > 0 ? ease(0, 0.15, abs($0.x)) : 1 }(night ? a.moon : a.sun)]   // the last goes to 0 as the light passes behind the viewer, where it changes sides
         let turn = { (at: Float) in ((at + 360).truncatingRemainder(dividingBy: 360) - self.facts.arc[0]) / (self.facts.arc[1] - self.facts.arc[0]) * 15 }
         a.bend = [turn(night ? moon.turn : sun.turn), sun.height, moon.height, t / Float(Vista.day) * 1.9]
-        a.size = [Float(size.width), Float(size.height), look.frame.x / 1600, night && place != .zion ? ease(14, -3, moon.height) * (0.55 + 0.45 * wander(1.7)) : 0]
+        a.size = [Float(size.width), Float(size.height), look.frame.x / 1600, night && place != .zion && place != .valley ? ease(14, -3, moon.height) * (0.55 + 0.45 * wander(1.7)) : 0]
 
         // One walker goes along the shore, stopping twice to look, and is then gone a while.
         if !night {
@@ -408,7 +454,7 @@ enum Place: Int32 {
             for (when, long) in stops { if clock > when { let rest = min(clock - when, long); if rest < long { still = true }; walked += when; clock -= when + rest } ; if still { clock = 0; break } }
             walked += clock
             let x = -60 + walked * 14.5, place = left ? 1600 - x : x; a.walker = [place, self.place.bank(place) + 4, still ? 0 : left ? -1 : 1, walked * 14.5 / 54 * 2 * 2.35]
-        } else { a.walker = [1236, place.bank(1236) + 2, 0, 0] }
+        } else { let x: Float = place == .valley ? 1016 : 1236; a.walker = [x, place.bank(x) + (place == .valley ? 34 : 2), 0, 0] }
         let swim = Float((time + 40).truncatingRemainder(dividingBy: 260)), dir: Float = Int((time + 40) / 260) % 2 == 0 ? 1 : -1
         a.ducks = [dir > 0 ? -80 + swim * 7.4 : 1680 - swim * 7.4, 786 + 10 * sin(swim * 0.05), dir, night ? 0 : 1]
         if place == .tetons { a.ducks = [dir > 0 ? -110 + swim * 7 : 1710 - swim * 7, 802, dir, night ? 0 : 1] }
@@ -453,7 +499,7 @@ enum Place: Int32 {
             pen.setDepthStencilState(free)
         }
         // Nothing below the far shore is kept from the first two.
-        let shore = min(s.size.y, max(1, Int((720 * look.frame.y / look.land.w - look.frame.w).rounded(.up)))), upper = MTLScissorRect(x: 0, y: 0, width: s.size.x, height: shore)
+        let shore = min(s.size.y, max(1, Int((place.foot * look.frame.y / look.land.w - look.frame.w).rounded(.up)))), upper = MTLScissorRect(x: 0, y: 0, width: s.size.x, height: shore)
         pass(s.far, thick: false) { $0.setScissorRect(upper); all($0, far, ground) }
         func body(_ pen: MTLRenderCommandEncoder, _ pipe: MTLRenderPipelineState, _ box: SIMD4<Float>, _ own: SIMD4<Float> = .zero) { var box = box, own = own; pen.setFragmentBytes(&own, length: 16, index: 3); pen.setRenderPipelineState(pipe); pen.setVertexBytes(&box, length: 16, index: 2); pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4) }
         func facets(_ pen: MTLRenderCommandEncoder, _ all: (MTLBuffer, Int)) { pen.setRenderPipelineState(stone); pen.setVertexBuffer(all.0, offset: 0, index: 2); pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: all.1) }
@@ -475,7 +521,11 @@ enum Place: Int32 {
             for i in 0..<strips {
                 trees(pen, i)
                 if place == .rainier ? i == 1 : place == .zion && i == 6 && look.clock.z > 0.5 { body(pen, look.clock.z > 0.5 ? camp : walker, [air.walker.x, air.walker.y, air.walker.z < 0 ? -1 : 1, look.clock.z > 0.5 ? (place == .zion ? 140 : 104) : 54]) }
-                if let horse, i < 3 {
+                if let horse, place == .valley, i == 2 {
+                    let night = look.clock.z > 0.5, t = look.clock.x, x: Float = night ? 806 : 1010
+                    if night { body(pen, camp, [air.walker.x, air.walker.y, 1, 205]) }
+                    body(pen, horse, [x, place.bank(x) + 32, -1, 142], [0, night ? 0.35 + 0.03 * sin(t * 1.1) : 0.05 + 0.03 * sin(t * 0.9), 0.3, night ? 0 : 1])
+                } else if let horse, i < 3, place == .tetons {
                     let (x, coat, chance, way, tall) = [(Float(1196), Float(0), Float(0.31), Float(-1), Float(150)), (1532, 1, 0.77, -1, 166), (1352, 2, 0.12, 1, 184)][i], t = look.clock.x
                     let graze = simd_smoothstep(-0.45, -0.15, sin(t * 0.083 + chance * 20) + 0.25 * sin(t * 0.21 + chance * 9)), nod = 0.03 * sin(t * 1.3 + chance * 7)
                     body(pen, horse, [x, place.bank(x) + [Float(20), 30, 44][i], way, tall], [coat, look.clock.z > 0.5 ? 0.3 + nod * 0.4 : (i == 1 ? 0.08 + nod : graze * (0.97 + nod)) , chance, 0])
