@@ -14,14 +14,14 @@ A small app that plays the paintings behind your icons. It is drawn with Metal, 
 - **Golden Gate:** gulls by day, cars crossing by night
 - **Dust & Starlight:** keeps still, apart from its stars
 
-These four are drawn in a newer way, with no picture behind them. The ground is its real shape, from public USGS elevation, so as the sun crosses the sky its light and shadows cross the real ridges. In light mode it is always between first light and dusk, and in dark mode always night, with a moon and stars that turn as they do from there.
+These four are drawn in a newer way, with no picture behind them. The ground takes its shape from public USGS elevation, so as the sun crosses the sky its light and shadows cross the real ridges. In light mode it is always between first light and dusk, and in dark mode always night, with a moon and stars that turn as they do from there.
 
 - **Mount Rainier:** mist lies in the valleys, a cap of cloud comes and goes over the summit, and someone walks the shore. By night a tent is lit by the water.
 - **Tetons:** late September. The first light lands on the Grand Teton and comes down the peaks. Horses graze by a buck-rail fence, a canoe crosses, and the lamp in the Moulton barn is lit at dusk. The range stands 1.3 times its height.
 - **Zion:** November, looking down the Virgin River to the Watchman. The low sun lights the walls on one side and then the other, a heron fishes, a tent is lit at night, and junipers grow where the real slopes are level enough to hold them.
-- **Monument Valley:** from the rim, looking east past the West Mitten to the East Mitten and Merrick Butte. The sun rises between the buttes and its last light is on their walls. A rider stops at the edge by day. By night the horse stands by a tent and a fire.
+- **Monument Valley:** from the rim, looking east past the West Mitten to the East Mitten and Merrick Butte. The sun rises between the buttes and its last light is on their walls. The survey smooths over thin spires and cliffs, so the Mittens' thumbs and the steepness of the walls are put back by hand. Hawks circle, dust blows along the rim, and a rider stops at the edge by day. By night the horse stands by a tent and a fire.
 
-On a very wide display the near shore, with those on it, falls below the picture.
+On a very wide display the near shore, with those on it, falls below the picture. Monument Valley gives up sky instead.
 
 It follows light and dark mode and turns to a new place every five minutes. It rests when a window fills the screen. In Low Power Mode, or when Reduce Motion is on, the scenes still change but hold still. Every display gets the painting, and you can plug displays in and out while it runs.
 
