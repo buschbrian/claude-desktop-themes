@@ -21,7 +21,7 @@ struct Life {
         var l = Life()
         switch name {
         case "tetons": l.rings = 3.5; if !night { l.birds = 9; l.fly = 150 }
-        case "monument-valley": l.first = (4, 420); l.birds = 2; l.size = 15; l.circling = true; l.fly = 210; l.rays = 0.8; l.storm = 0.75
+        case "monument-valley": l.first = (4, 420); l.birds = 2; l.size = 15; l.circling = true; l.fly = 210; l.rays = 0.8
         case "delicate-arch": l.first = (4, 200); l.birds = 11; l.size = 6; l.fly = 300; l.stars = 18
         case "bristlecone": l.first = (3, 900); l.birds = 5; l.fly = 170; l.plume = 1; l.stars = 24
         case "rainier": l.rings = 4; l.plume = 0.9; l.rays = 0.6; l.aurora = 1; if !night { l.birds = 7; l.fly = 250 }
@@ -130,7 +130,8 @@ final class Scene {
     nonisolated static func lie(_ p: Painting, _ size: CGSize) -> (W: Double, H: Double, left: Double, top: Double) {
         let w = Double(size.width), h = Double(size.height), high = Double(p.high)
         if p.live {   // keeps the summit and the water, whatever the shape of the screen
-            let k = max(w / 1600, h / high), lost = high * k - h; return (1600 * k, high * k, ((1600 * k - w) * 0.6).rounded(), min(lost * 0.7, 130 * k).rounded())
+            let k = max(w / 1600, h / high), lost = high * k - h, rim = p.name == "monument-valley" ? lost - 60 * k : 0   // there the sky can go before the rim
+            return (1600 * k, high * k, ((1600 * k - w) * 0.6).rounded(), max(min(lost * 0.7, 130 * k), rim).rounded())
         }
         let k = max(w / 1600, h / high), W = max(w, (1600 * k - 0.01).rounded(.up)), H = max(h, (high * k - 0.01).rounded(.up))
         func lean(_ full: Double, _ part: Double, _ at: Double) -> Double {

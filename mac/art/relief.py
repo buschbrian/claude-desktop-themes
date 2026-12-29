@@ -21,10 +21,14 @@ URL = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/Imag
 
 # west, south, east, north and cell in metres of a UTM zone; the viewer; where they look, how wide, how near and far;
 # the row of the level line in a picture 900 high; how much taller than life it stands; and the arc the sun and moon can shine from.
+# The survey smooths over cliffs and thin spires. `sheer` stands the walls between two heights upright again, and each of `thumbs` puts back
+# a spire: where it is, its radius, its top, and how low and how far around it the ground is cut down.
 PLACES = {
     'rainier': dict(zone=26910, box=(582000, 5179500, 598000, 5196500), cell=5, eye=(596887, 5180180), up=4, heading=332, wide=58, near=1500, far=16000, level=700, lift=1, arc=(45, 315)),
     'tetons': dict(zone=26912, box=(505000, 4833500, 529000, 4851500), cell=6, eye=(527092, 4834221), up=4, heading=301.5, wide=40, near=2500, far=23000, level=700, lift=1.3, arc=(45, 325)),
     'zion': dict(zone=26912, box=(322500, 4111500, 327500, 4122000), cell=2.5, eye=(324809, 4120838), up=6, heading=177, wide=54, near=120, far=9000, level=700, lift=1.05, arc=(60, 300)),
+    'monument-valley': dict(zone=26912, box=(578000, 4088500, 590000, 4097500), cell=3, eye=(579012, 4093310), up=6, heading=79, wide=54, near=250, far=10500, level=560, lift=1, arc=(60, 300),
+        sheer=(1745, 1865), thumbs=((580569, 4094104, 7.5, 1830, 1764, 46), (582911, 4094149, 8, 1822, 1752, 40))),
 }
 
 def fetch(folder, name, p):
@@ -50,6 +54,12 @@ def sample(z, r, c): return cv2.remap(z, c.astype('f4'), r.astype('f4'), cv2.INT
 def main():
     folder, name = Path(sys.argv[1]), (sys.argv[2:] or ['rainier'])[0]; p = PLACES[name]; folder.mkdir(parents=True, exist_ok=True)
     z = fetch(folder, name, p).astype('f4'); cell, (x0, _, _, y1), (ex, ey) = p['cell'], p['box'], p['eye']
+    if 'sheer' in p:
+        lo, hi = p['sheer']; t = np.clip((z - lo) / (hi - lo) / .6, 0, 1); u = (z - hi) / 12
+        z = np.where(z < lo, z, np.where(z < hi, lo + (hi - lo) * (1 - (1 - t) ** 2), hi + 12 * (np.floor(u) + np.clip((u % 1 - .5) / .3, 0, 1)))).astype('f4')   # and the caps in ledges
+    for tx, ty, wide, high, foot, clear in p.get('thumbs', ()):
+        gy, gx = np.mgrid[:z.shape[0], :z.shape[1]]; off = np.hypot(x0 + (gx + .5) * cell - tx, y1 - (gy + .5) * cell - ty)
+        z = np.where(off < clear, np.minimum(z, foot + 34 * (off / clear) ** 1.6), z); z = np.maximum(z, np.where(off < wide * 1.5, foot + (high - foot) * np.clip((wide * 1.5 - off) / (wide * .5), 0, 1), 0)).astype('f4')
     rc = lambda x, y: ((y1 - y) / cell - .5, (x - x0) / cell - .5)
     eye = float(sample(z, *(np.array([[v]]) for v in rc(ex, ey)))[0, 0]) + p['up']
 
